@@ -70,7 +70,7 @@ export default function RootLayout({
                 <Link href="/integrations">Integrations</Link>
                 <Link href="/privacy">Privacy</Link>
                 <a
-                  href="https://github.com/mbianchidev/find-concerts-io"
+                  href="https://github.com/synctune-music/find-concerts-io"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
