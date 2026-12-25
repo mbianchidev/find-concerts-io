@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import EventDetail from '@/components/EventDetail';
+import { eventById } from '@/lib/catalogue';
 import { appOrigin } from '@/server/config';
 import { builtCatalogue } from '@/server/static-catalogue';
 
@@ -9,12 +10,14 @@ export const dynamicParams = false;
 type Props = { params: Promise<{ id: string }> };
 
 export function generateStaticParams() {
-  return builtCatalogue().events.map(({ id }) => ({ id }));
+  return builtCatalogue().events.flatMap(({ id, other_ids = [] }) =>
+    [id, ...other_ids].map((entry) => ({ id: entry }))
+  );
 }
 
 async function loadEvent({ params }: Props) {
   const id = decodeURIComponent((await params).id);
-  return builtCatalogue().events.find((event) => event.id === id) || notFound();
+  return eventById(builtCatalogue().events, id) || notFound();
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {

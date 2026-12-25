@@ -4,6 +4,8 @@ import { actKey } from './genres';
 // Aggregators cover many venues; the venue's own programme is closer to the truth.
 const AGGREGATOR =
   /^(?:metal-de|metalagenda|truemetal|greyzone|trinity|ticketmaster)/;
+/** A source that lists many halls, not only its own shows. */
+export const isCalendar = (event: Event) => AGGREGATOR.test(event.source.id);
 /** "Metropol Berlin", "Frannz Club", and "Arena (ex Hall)" name one place. */
 export const placeKey = (venue: Pick<Event['venue'], 'name' | 'city'>) => {
   const short = actKey(
@@ -18,7 +20,7 @@ export const placeKey = (venue: Pick<Event['venue'], 'name' | 'city'>) => {
 };
 // TivoliVredenburg also sells the shows of the smaller club across town.
 const SHARED_BOX_OFFICE = ['tivolivredenburg', 'dehelling'];
-const samePlace = (a: Event['venue'], b: Event['venue']) => {
+export const samePlace = (a: Event['venue'], b: Event['venue']) => {
   const places = [placeKey(a), placeKey(b)];
   return (
     actKey(a.city) === actKey(b.city) &&
@@ -31,7 +33,7 @@ const MAX_TIME_GAP = 3 * 60 * 60 * 1000;
 const timed = (event: Event) =>
   !event.date_only && (event.datetime?.length || 0) > 10;
 
-function closeInTime(a: Event, b: Event): boolean {
+export function closeInTime(a: Event, b: Event): boolean {
   if (!timed(a) || !timed(b)) return true;
   const gap = Date.parse(a.datetime || '') - Date.parse(b.datetime || '');
   return Math.abs(gap) <= MAX_TIME_GAP;
@@ -53,14 +55,13 @@ function sharesHeadliner(a: Event, b: Event): boolean {
 
 /** Recognises one gig across two sources, or listed twice by the same one. */
 export function sameGig(a: Event, b: Event): boolean {
-  const calendar = AGGREGATOR.test(a.source.id);
-  if (a.source.id === b.source.id && !calendar)
+  if (a.source.id === b.source.id && !isCalendar(a))
     return (
       b.id.startsWith('source:') &&
       // Venue listing ids derive from the URL, so that is the same listing.
       (a.url === b.url ||
         // A matinee has its own start time or title.
-        (timed(a) &&
+        (!!a.datetime &&
           a.datetime === b.datetime &&
           actKey(a.title) === actKey(b.title) &&
           samePlace(a.venue, b.venue)))
@@ -77,21 +78,33 @@ export function sameGig(a: Event, b: Event): boolean {
 /** Combines two listings of one gig under the id that people may have saved. */
 export function mergeGig(existing: Event, incoming: Event): Event {
   const [best, other] =
-    AGGREGATOR.test(incoming.source.id) && !AGGREGATOR.test(existing.source.id)
+    isCalendar(incoming) && !isCalendar(existing)
       ? [existing, incoming]
       : [incoming, existing];
-  const clock = timed(best) || !timed(other) ? best : other;
-  const known = new Set(best.lineup.map(actKey));
+  return { ...mergeListings(best, other), id: existing.id };
+}
+
+/** Fills the gaps of the better listing from another one of the same show. */
+export function mergeListings(
+  best: Event,
+  other: Event,
+  sameAct = (a: string, b: string) => actKey(a) === actKey(b)
+): Event {
+  const clock =
+    timed(best) || !timed(other) || !samePlace(best.venue, other.venue)
+      ? best
+      : other;
   const picture = best.image_url ? best : other;
   return {
     ...best,
-    id: existing.id,
     datetime: clock.datetime,
     date_only: clock.date_only,
     end_datetime: best.end_datetime || other.end_datetime,
     lineup: [
       ...best.lineup,
-      ...other.lineup.filter((name) => !known.has(actKey(name))),
+      ...other.lineup.filter(
+        (name) => !best.lineup.some((known) => sameAct(known, name))
+      ),
     ],
     genres: [...new Set([...best.genres, ...other.genres])],
     image_url: picture.image_url,

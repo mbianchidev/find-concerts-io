@@ -13,6 +13,7 @@ import type {
 } from '@/types';
 import { artistKey, collectVenues, isUpcoming, venueKey } from '@/lib/concerts';
 import type { ParsedImport } from './imports';
+import { withoutDuplicates } from './duplicates';
 import { mergeGig, sameGig } from './merge';
 import { AppError } from './errors';
 import {
@@ -239,7 +240,16 @@ export class ConcertStore {
       : undefined;
   }
 
+  /** Private imports of one owner, or the public gigs with duplicates merged. */
   events(ownerId: string | null, includePast = false): Event[] {
+    const listings = this.listings(ownerId);
+    return (ownerId === null ? withoutDuplicates(listings) : listings).filter(
+      (event) => includePast || isUpcoming(event)
+    );
+  }
+
+  /** Every stored listing, also when two of them are the same concert. */
+  listings(ownerId: string | null): Event[] {
     const rows =
       ownerId === null
         ? this.db
@@ -260,15 +270,13 @@ export class ConcertStore {
         .all()
         .map((row) => [String(row.entity_id), Number(row.total)])
     );
-    return rows
-      .map((row) => {
-        const event = eventSchema.parse(JSON.parse(String(row.payload)));
-        return {
-          ...event,
-          popularity: ownerId === null ? counts.get(event.id) || 0 : 0,
-        };
-      })
-      .filter((event) => includePast || isUpcoming(event));
+    return rows.map((row) => {
+      const event = eventSchema.parse(JSON.parse(String(row.payload)));
+      return {
+        ...event,
+        popularity: ownerId === null ? counts.get(event.id) || 0 : 0,
+      };
+    });
   }
 
   event(id: string, userId?: string): Event | undefined {

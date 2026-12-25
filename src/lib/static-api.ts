@@ -6,6 +6,7 @@ import {
   cityNames,
   citySummaries,
   directoryPage,
+  eventById,
   eventPage,
   eventsById,
 } from './catalogue';
@@ -52,8 +53,7 @@ export function answerStatically(
   if (route === 'artists' || route === 'venues' || route === 'tours')
     return directoryPage(route, catalogue.events, venuesOf, query());
   const similar = /^events\/(.+)\/similar$/.exec(route);
-  const event =
-    similar && catalogue.events.find((entry) => entry.id === similar[1]);
+  const event = similar && eventById(catalogue.events, similar[1]);
   if (event) {
     const filters = query();
     return eventPage(

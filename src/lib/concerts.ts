@@ -249,7 +249,8 @@ export function recommendEvents(
       (event) =>
         isUpcoming(event, today) &&
         !savedIds.has(event.id) &&
-        event.id !== seed?.id
+        event.id !== seed?.id &&
+        !(seed && event.other_ids?.includes(seed.id))
     )
     .map((event) => {
       const followed = event.lineup.some((name) =>

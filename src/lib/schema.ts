@@ -105,6 +105,7 @@ export const eventSchema: z.ZodType<Event> = z.object({
   }),
   status: z.enum(['scheduled', 'cancelled', 'postponed', 'sold_out']),
   popularity: z.number().int().nonnegative(),
+  other_ids: z.array(z.string()).optional(),
   is_private: z.boolean().optional(),
   reason: z.string().optional(),
   import_details: z

@@ -92,9 +92,23 @@ export function eventPage(
   );
 }
 
+/** Finds a concert by its id, or by the id of a listing merged into it. */
+export function eventById(events: Event[], id: string): Event | undefined {
+  return (
+    events.find((event) => event.id === id) ||
+    events.find((event) => event.other_ids?.includes(id))
+  );
+}
+
+/** Saved concerts keep the id they were saved under. */
 export function eventsById(events: Event[], ids: string): Event[] {
   const wanted = new Set(ids.split(',').filter(Boolean));
-  return events.filter((event) => wanted.has(event.id));
+  return events.flatMap((event) => {
+    const id = [event.id, ...(event.other_ids || [])].find((entry) =>
+      wanted.has(entry)
+    );
+    return id ? [{ ...event, id }] : [];
+  });
 }
 
 export function cityNames(venues: { city: string }[]): string[] {
