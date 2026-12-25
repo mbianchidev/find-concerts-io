@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import imageSources from '../src/lib/image-sources.json';
 import {
   billedArtists,
   localDateTime,
@@ -275,4 +276,10 @@ test('a changed venue layout is an explicit error', async () => {
     () => read('alcatraz-milan', ['<html>Maintenance</html>']),
     /expected format/
   );
+});
+
+test('picture hosts stay within the 50 that Next.js accepts', () => {
+  const { imageHosts } = imageSources;
+  assert.equal(new Set(imageHosts).size, imageHosts.length);
+  assert.ok(imageHosts.length <= 50);
 });

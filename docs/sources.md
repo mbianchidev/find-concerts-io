@@ -83,6 +83,9 @@ other pages need a small parser. Set `calendar: true` for a source that lists ma
 halls. Add a test with made-up markup, and the picture host to
 `src/lib/image-sources.json`.
 
+Next.js accepts at most 50 picture hosts, so only hosts with many matching gigs are
+listed. Gigs from other venues show the artist photo or the default picture.
+
 Check first that robots.txt allows the page, that dates carry a year or a weekday,
 and that the page works without a browser.
 
