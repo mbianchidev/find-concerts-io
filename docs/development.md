@@ -235,9 +235,9 @@ npm run export:local
 ```
 
 This writes every upcoming public gig to `data/local-gigs.json`. Each publish run
-adds the file before it collects, so its own newer results win. Like any other gig,
-one from this file leaves the site when no source has listed it for 14 days, so
-repeat this at least every two weeks. A change to the file alone starts no publish
+adds the file before it collects, so its own newer results win. Repeat this to pick
+up new gigs and changes from those sites; gigs already in the file stay listed until
+their date. A change to the file alone starts no publish
 run; it is used by the next scheduled one. Sources that refuse your computer too, or
 whose `robots.txt` excludes them, stay out.
 

@@ -63,9 +63,9 @@ switches the build.
 
 `npm run export:catalogue` writes the public gigs, venues, and source status to
 `public/catalogue.json`, and 720 px copies of listing pictures to
-`public/images/gigs/`, so visitors never contact venue websites. It drops upcoming
-gigs that no source has listed for 14 days and past gigs older than 180 days, and
-fails when nothing upcoming is left. In the browser, `src/lib/static-api.ts`
+`public/images/gigs/`, so visitors never contact venue websites. A gig that was
+listed once stays until its date, even if its source stops listing it. Past gigs are
+dropped after 180 days, and the export fails when nothing upcoming is left. In the browser, `src/lib/static-api.ts`
 answers the same read endpoints from that file with the filters in
 `src/lib/catalogue.ts`, which the API uses too.
 
