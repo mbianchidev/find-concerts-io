@@ -76,6 +76,10 @@ test('the static site answers listing, city, and directory requests', () => {
   ]);
   assert.deepEqual(listing('city=Berlin'), ['source:berlin']);
   assert.deepEqual(listing('genre=Metal'), ['source:metal']);
+  assert.deepEqual(listing('genre=Metal,Rock'), [
+    'source:berlin',
+    'source:metal',
+  ]);
   assert.deepEqual(listing('period=past'), ['source:recent-past']);
   assert.deepEqual(listing('ids=source%3Aberlin'), ['source:berlin']);
   const cities = (

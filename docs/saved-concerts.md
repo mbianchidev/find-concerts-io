@@ -27,3 +27,13 @@ filter when a changed concert no longer matches it.
 
 Personal statuses never change the public concert's scheduled/cancelled status
 and are not published in feeds, calendar links, analytics, or provider requests.
+
+## Saved filters
+
+The gig, band, venue, and tour lists can keep up to 30 named filter sets. Choose
+filters, then **Save these filters**. A saved set covers band, place, dates, venue,
+genres, and sorting, and works on each of those lists. Saving under a name that is
+already used replaces that set. **This weekend** is kept as the coming weekend, not as
+fixed dates.
+
+Saved filters stay in this browser, also when signed in, and are never sent anywhere.

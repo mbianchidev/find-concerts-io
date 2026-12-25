@@ -37,7 +37,7 @@ export default function ArtistCard({ artist }: { artist: Artist }) {
         className="button button-outline"
         disabled={!ready || pending}
         aria-pressed={followed}
-        aria-label={`${followed ? 'Unfollow' : 'Follow'} ${artist.name}`}
+        aria-label={`${followed ? 'Following' : 'Follow artist'} ${artist.name}`}
         onClick={() => void toggleSaved('artist', artist.id)}
       >
         <Icon name={followed ? 'check' : 'bell'} />

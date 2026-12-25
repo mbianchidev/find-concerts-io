@@ -14,6 +14,7 @@ import {
   collectVenues,
   filterEvents,
   isUpcoming,
+  matchesGenre,
   sortEvents,
 } from './concerts';
 import { searchFiltersSchema } from './schema';
@@ -171,7 +172,7 @@ export function directoryPage(
           [venue.name, venue.city, venue.country].join(' '),
           query.location
         ) &&
-        contains((venue.genres || []).join(' '), query.genre) &&
+        matchesGenre(venue.genres || [], query.genre) &&
         (!query.venue || venue.id === query.venue) &&
         (!needsShows || venue.event_count > 0) &&
         (!savedVenues || savedVenues.has(venue.id))

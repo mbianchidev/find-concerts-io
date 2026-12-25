@@ -50,7 +50,13 @@ test('discovery searches support acts, venues, genres, and restores clear filter
   await expect(
     page.getByRole('heading', { name: 'No gigs on this list' })
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Metal', exact: true }).click();
+  const metal = page.getByRole('button', { name: 'Metal', exact: true });
+  await metal.click();
+  await expect(metal).toBeFocused();
+  await expect(metal).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.getByRole('button', { name: 'Rock', exact: true })
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(
     page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toBeVisible();
@@ -61,6 +67,47 @@ test('discovery searches support acts, venues, genres, and restores clear filter
       exact: true,
     })
   ).toBeVisible();
+});
+
+test('several genres can be combined, saved, applied, and removed', async ({
+  page,
+}) => {
+  const chip = (name: string) =>
+    page.getByRole('button', { name, exact: true });
+  const gig = (name: string) => page.getByRole('link', { name, exact: true });
+  await page.goto('/');
+  await expect(gig('Synthetic Stereo Test')).toBeVisible();
+  await expect(chip('Save these filters')).toHaveCount(0);
+  await chip('Metal').click();
+  await chip('Punk').click();
+  await expect(page).toHaveURL(/genre=Metal(?:,|%2C)Punk/);
+  await expect(gig('Synthetic Voltage')).toBeVisible();
+  await expect(gig('Synthetic Paper Signals')).toBeVisible();
+  await expect(gig('Synthetic Stereo Test')).toHaveCount(0);
+
+  await chip('Save these filters').click();
+  const name = page.getByLabel('Name', { exact: true });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue('Metal + Punk');
+  await name.fill('Loud nights');
+  await name.press('Enter');
+  await expect(chip('Loud nights')).toHaveAttribute('aria-pressed', 'true');
+
+  await chip('Clear').click();
+  await expect(gig('Synthetic Stereo Test')).toBeVisible();
+  await page.goto('/artists/');
+  await chip('Loud nights').click();
+  await expect(chip('Metal')).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip('Punk')).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip('Rock')).toHaveAttribute('aria-pressed', 'false');
+  const audit = await new AxeBuilder({ page }).include('main').analyze();
+  expect(audit.violations).toEqual([]);
+
+  await chip('Remove saved filter Loud nights').click();
+  await expect(chip('Loud nights')).toHaveCount(0);
+  await page.reload();
+  await expect(chip('Save these filters')).toBeVisible();
+  await expect(chip('Loud nights')).toHaveCount(0);
 });
 
 test('city selection persists in URLs, resets pagination, clears, and includes zero-show venues', async ({
@@ -648,13 +695,13 @@ test('account follows and saves survive reload and drive recommendations and cal
   await register(page);
   await page.goto('/artists/');
   const follow = page.getByRole('button', {
-    name: 'Follow Mock Support',
+    name: 'Follow artist Mock Support',
     exact: true,
   });
   await expect(follow).toBeEnabled();
   await follow.click();
   await expect(
-    page.getByRole('button', { name: 'Unfollow Mock Support', exact: true })
+    page.getByRole('button', { name: 'Following Mock Support', exact: true })
   ).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/');
   const save = page.getByRole('button', {

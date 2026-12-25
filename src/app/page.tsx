@@ -10,6 +10,7 @@ import EventList from '@/components/EventList';
 import ConcertSort from '@/components/ConcertSort';
 import GenreFilters from '@/components/GenreFilters';
 import Icon from '@/components/Icon';
+import SavedFilters from '@/components/SavedFilters';
 import SearchBar from '@/components/SearchBar';
 import { AccountGate, ErrorState, LoadingGrid, Pager } from '@/components/Ui';
 import { useApiData, useApiPage } from '@/lib/api';
@@ -101,7 +102,7 @@ function Discovery() {
         />
         <ErrorState error={cities.error} retry={() => void cities.refetch()} />
         <SearchBar
-          key={JSON.stringify(filters)}
+          key={JSON.stringify({ ...filters, genre: '', sort: '' })}
           initial={filters}
           venues={results.data?.meta.venues}
           venuesPending={results.isFetching}
@@ -121,6 +122,21 @@ function Discovery() {
             onChange={(next) => update({ genre: next })}
           />
         </SearchBar>
+        <SavedFilters
+          filters={filters}
+          venueName={
+            results.data?.meta.venues?.find(({ id }) => id === filters.venue)
+              ?.name
+          }
+          onApply={(next) =>
+            update({
+              ...Object.fromEntries(
+                Object.keys(filters).map((key) => [key, undefined])
+              ),
+              ...next,
+            })
+          }
+        />
         <section
           className="listing-section"
           id="shows"

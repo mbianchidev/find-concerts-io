@@ -11,6 +11,23 @@ import type {
 
 export const GENRES = ['Metal', 'Hardcore punk', 'Rock', 'Punk'] as const;
 
+/** Splits a genre filter such as "Metal,Hardcore punk". */
+export const genreList = (filter = '') =>
+  filter
+    .split(',')
+    .map((genre) => genre.trim())
+    .filter(Boolean);
+
+/** True when one of the wanted genres fits, or when none is wanted. */
+export function matchesGenre(genres: string[], filter?: string): boolean {
+  const wanted = genreList(filter).map(artistKey);
+  const tags = genres.map(artistKey);
+  return (
+    !wanted.length ||
+    wanted.some((genre) => tags.some((tag) => tag.includes(genre)))
+  );
+}
+
 export const SAVED_CONCERT_STATUS_LABELS: Record<SavedConcertStatus, string> = {
   interested: 'Interested',
   going: 'Going',
@@ -56,7 +73,7 @@ export function filterEvents(
       ) &&
       (!filters.city?.trim() ||
         artistKey(event.venue.city) === artistKey(filters.city)) &&
-      contains(event.genres.join(' '), filters.genre) &&
+      matchesGenre(event.genres, filters.genre) &&
       (!filters.venue || venueKey(event.venue) === filters.venue) &&
       (!filters.period ||
         filters.period === 'all' ||
