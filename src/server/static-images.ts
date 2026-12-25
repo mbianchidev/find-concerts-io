@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
 import sharp from 'sharp';
 import type { Event } from '@/types';
 import { AppError } from './errors';
@@ -10,18 +11,19 @@ import { logger } from './logger';
 
 const MAX_BYTES = 12 * 1024 * 1024;
 const WIDTH = 720;
+const HOST_DELAY_MS = 250;
 
 async function thumbnail(url: string, fetcher: typeof fetch): Promise<Buffer> {
   const response = await fetcher(url, {
     headers: { 'user-agent': APP_USER_AGENT, accept: 'image/*' },
     signal: AbortSignal.timeout(20000),
   });
-  if (
-    !response.ok ||
-    !supportedImage(response.url || url, response.url || url)
-  ) {
+  const finalUrl = response.url || url;
+  if (!response.ok || !supportedImage(finalUrl, finalUrl)) {
     await response.body?.cancel();
-    throw new Error(`Image request returned HTTP ${response.status}.`);
+    throw new Error(
+      `Image request ended at ${finalUrl} with HTTP ${response.status}.`
+    );
   }
   const bytes = await readLimitedBody(
     response.body,
@@ -62,14 +64,18 @@ export async function bundleImages(
   let failed = 0;
   await Promise.all(
     [...hosts.values()].map(async (urls) => {
+      let requested = false;
       for (const url of urls) {
         const name = `${createHash('sha256').update(url).digest('hex').slice(0, 24)}.webp`;
         try {
-          if (!cached.has(name))
+          if (!cached.has(name)) {
+            if (requested) await pause(HOST_DELAY_MS);
+            requested = true;
             await writeFile(
               join(cacheDir, name),
               await thumbnail(url, fetcher)
             );
+          }
           await copyFile(join(cacheDir, name), join(outputDir, name));
           files.set(url, name);
         } catch (error) {

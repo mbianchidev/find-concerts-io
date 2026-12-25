@@ -17,7 +17,12 @@ function closeInTime(a: Event, b: Event): boolean {
 function sharesHeadliner(a: Event, b: Event): boolean {
   const acts = (event: Event) => event.lineup.map(actKey);
   const [first, second] = [acts(a), acts(b)];
-  return second.includes(first[0]) || first.includes(second[0]);
+  return (
+    second.includes(first[0]) ||
+    first.includes(second[0]) ||
+    // Festivals are billed in a different order by every source.
+    first.filter((act) => second.includes(act)).length > 1
+  );
 }
 
 /** Recognises one gig across two sources, or a venue's own listing seen again. */

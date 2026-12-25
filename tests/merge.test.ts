@@ -35,6 +35,24 @@ const programme = listing('mock-hall-berlin', {
   status: 'sold_out',
 });
 
+test('a festival billed in another order is one gig, a single shared support act is not', () => {
+  const festival = (source: string, lineup: string[]) =>
+    listing(source, { title: 'Mock Fest', lineup });
+  const programme = festival('mock-hall-berlin', [
+    'Mock Fest',
+    'A One',
+    'B Two',
+  ]);
+  assert.equal(
+    sameGig(festival('metal-de-berlin', ['B Two', 'A One']), programme),
+    true
+  );
+  assert.equal(
+    sameGig(festival('metal-de-berlin', ['Other Act', 'A One']), programme),
+    false
+  );
+});
+
 test('only the same date, room, and headliner count as one gig', () => {
   assert.equal(sameGig(calendar, programme), true);
   assert.equal(

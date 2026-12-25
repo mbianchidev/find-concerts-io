@@ -132,6 +132,33 @@ test('city-scoped collection checks robots before requesting a calendar and pres
   }
 });
 
+test('a dropped connection is retried once, and a second drop is an explicit error', async (context) => {
+  const store = new ConcertStore(':memory:');
+  const calls: string[] = [];
+  context.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string | URL | Request) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.startsWith('https://www.metalagenda.nl/') && calls.length > 1)
+        return new Response('', { status: 403 });
+      throw new TypeError('fetch failed');
+    }
+  );
+  try {
+    const results = await collectConcerts(store, true, ['Amsterdam']);
+    const count = (origin: string) =>
+      calls.filter((url) => url === `${origin}/robots.txt`).length;
+    assert.equal(count('https://www.metalagenda.nl'), 2);
+    assert.match(results[0].error || '', /HTTP 403/);
+    assert.equal(count('https://www.melkweg.nl'), 2);
+    assert.match(results[1].error || '', /could not be reached/);
+  } finally {
+    store.close();
+  }
+});
+
 test('a failed robots request is not retried for other city calendars on the same origin', async (context) => {
   const store = new ConcertStore(':memory:');
   const calls: string[] = [];

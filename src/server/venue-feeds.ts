@@ -4,7 +4,7 @@ import type { Event, Venue, VenueData } from '@/types';
 import type { TrackedCity } from '@/lib/cities';
 import { artistKey, venueKey } from '@/lib/concerts';
 import { eventSchema, isWebUrl, venueSchema } from '@/lib/schema';
-import type { CalendarResult } from './calendars';
+import { gigTitle, type CalendarResult } from './calendars';
 import { AppError } from './errors';
 import { classifyGenres } from './genres';
 import { load } from './html';
@@ -840,7 +840,7 @@ export async function readVenueFeed(
     result.events.push(
       eventSchema.parse({
         id: `source:${createHash('sha256').update(listing.url).digest('hex').slice(0, 40)}`,
-        title: listing.title,
+        title: gigTitle(listing.title),
         datetime: listing.time
           ? localDateTime(listing.date, listing.time, source.timeZone)
           : listing.date,

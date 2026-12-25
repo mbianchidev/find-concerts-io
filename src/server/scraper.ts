@@ -24,6 +24,7 @@ import {
   parseMetalAgendaPage,
   parseMetalDeCalendar,
   type CalendarResult,
+  gigTitle,
 } from './calendars';
 import { ArtistGenres, classifyGenres } from './genres';
 import { TicketmasterClient } from './providers';
@@ -249,7 +250,7 @@ export function parseSourcePage(
   });
   return eventSchema.parse({
     id: `source:${createHash('sha256').update(url).digest('hex').slice(0, 40)}`,
-    title: title.replace(/\s*\|\s*SOLD OUT/i, '').trim(),
+    title: gigTitle(title),
     datetime,
     ...(end ? { end_datetime: end } : {}),
     date_only: datetime.length === 10,
@@ -316,14 +317,25 @@ async function fetchPage(
       'UNTRUSTED_SOURCE',
       'Source requests must stay on the curated HTTPS origin.'
     );
-  await beforeRequest?.(url);
-  const response = await fetch(url, {
-    headers: {
-      'User-Agent': USER_AGENT,
-      Accept: 'text/html,application/json,text/plain;q=0.9',
-    },
-    redirect: 'manual',
-    signal: AbortSignal.timeout(20000),
+  const request = async () => {
+    await beforeRequest?.(url);
+    return fetch(url, {
+      headers: {
+        'User-Agent': USER_AGENT,
+        Accept: 'text/html,application/json,text/plain;q=0.9',
+      },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(20000),
+    });
+  };
+  // A dropped connection gets one more try; an HTTP refusal never does.
+  const response = await request().catch((error: unknown) => {
+    if (!(error instanceof TypeError)) throw error;
+    logger.warn(
+      { url, err: error },
+      'Source connection dropped; retrying once'
+    );
+    return request();
   });
   if ([301, 302, 303, 307, 308].includes(response.status)) {
     const location = response.headers.get('location');

@@ -177,7 +177,7 @@ function calendarEvent(
 ): Event {
   return eventSchema.parse({
     id: `source:${createHash('sha256').update(`${url}|${date}|${venue.id}`).digest('hex').slice(0, 40)}`,
-    title,
+    title: gigTitle(title),
     datetime: date,
     date_only: true,
     venue: {
@@ -210,6 +210,17 @@ function calendarEvent(
           : 'scheduled',
     popularity: 0,
   });
+}
+
+/** Drops ticket notices that the gig status already carries. */
+export function gigTitle(title: string): string {
+  const notice = '(?:sold[\\s-]?out|ausverkauft|uitverkocht)';
+  return (
+    title
+      .replace(new RegExp(`^${notice}\\b[\\s:!|–—-]*`, 'i'), '')
+      .replace(new RegExp(`[\\s:|–—-]*\\(?\\b${notice}\\)?!*$`, 'i'), '')
+      .trim() || title
+  );
 }
 
 function nonConcert(title: string, lineup: string[]): boolean {
