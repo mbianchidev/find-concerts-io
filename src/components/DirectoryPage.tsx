@@ -14,7 +14,6 @@ interface DirectoryPageProps<T> {
   endpoint: string;
   schema: z.ZodType<T>;
   title: string;
-  eyebrow: string;
   description: string;
   render: (items: T[]) => React.ReactNode;
 }
@@ -23,7 +22,6 @@ function DirectoryContent<T>({
   endpoint,
   schema,
   title,
-  eyebrow,
   description,
   render,
 }: DirectoryPageProps<T>) {
@@ -34,7 +32,7 @@ function DirectoryContent<T>({
   const page = search.get('page') || '1';
   const params = new URLSearchParams({
     page,
-    limit: '12',
+    limit: '30',
     today: localCalendarDate(),
   });
   Object.entries(filters).forEach(([name, value]) => {
@@ -54,7 +52,7 @@ function DirectoryContent<T>({
   };
   return (
     <main className="container" id="main" tabIndex={-1}>
-      <PageIntro eyebrow={eyebrow} title={title}>
+      <PageIntro title={title}>
         <p>{description}</p>
       </PageIntro>
       <SearchBar
@@ -71,11 +69,12 @@ function DirectoryContent<T>({
             genre: Object.keys(next).length ? filters.genre : undefined,
           });
         }}
-      />
-      <GenreFilters
-        value={filters.genre}
-        onChange={(genre) => update({ genre })}
-      />
+      >
+        <GenreFilters
+          value={filters.genre}
+          onChange={(genre) => update({ genre })}
+        />
+      </SearchBar>
       <section className="directory-results" aria-label={title}>
         <ErrorState
           error={results.error}
@@ -87,7 +86,8 @@ function DirectoryContent<T>({
           results.data && (
             <>
               <p className="result-count" role="status">
-                {results.data.meta.total} results
+                {results.data.meta.total}{' '}
+                {results.data.meta.total === 1 ? 'result' : 'results'}
               </p>
               <div className="directory-results">
                 {render(results.data.data)}

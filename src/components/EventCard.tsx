@@ -3,99 +3,86 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Event, SavedConcertStatus } from '@/types';
-import { formatDate, formatTime } from '@/lib/utils';
+import { cityStock } from '@/lib/cities';
+import { artistKey } from '@/lib/concerts';
 import { useApp } from './AppProvider';
 import Icon from './Icon';
 import ConcertStatusSelect from './ConcertStatusSelect';
 
-interface EventCardProps {
-  event: Event;
-  className?: string;
-  savedView?: boolean;
-  onStatusSaved?: (status: SavedConcertStatus) => void;
+const SHOWN_ACTS = 5;
+
+/** Billed acts that the title does not already name. */
+function supportActs(event: Event): string[] {
+  const title = artistKey(event.title);
+  return event.lineup.filter((name) => !title.includes(artistKey(name)));
 }
 
 export default function EventCard({
   event,
-  className = '',
   savedView = false,
   onStatusSaved,
-}: EventCardProps) {
+}: {
+  event: Event;
+  savedView?: boolean;
+  onStatusSaved?: (status: SavedConcertStatus) => void;
+}) {
   const { saves, toggleSaved, ready, pending } = useApp();
   const saved = saves.some(
     (item) => item.type === 'event' && item.id === event.id
   );
+  const acts = supportActs(event);
+  const timed =
+    event.datetime && !event.date_only && event.datetime.length > 10;
   return (
-    <article className={`event-card ${className}`}>
-      <div className="event-poster">
-        {event.image_url ? (
-          <Image
-            src={event.image_url}
-            alt=""
-            fill
-            className="poster-image"
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          />
+    <article className="event-card" data-status={event.status}>
+      <p className="gig-time">
+        {timed ? (
+          event.datetime?.slice(11, 16)
         ) : (
-          <div className="poster-placeholder" aria-hidden="true">
-            <span>
-              LIVE
-              <br />& LOUD.
-            </span>
-            <Icon name="music" />
-          </div>
-        )}
-        <span className="date-ticket">
-          {event.datetime
-            ? formatDate(event.datetime, true, savedView)
-            : 'DATE TBA'}
-        </span>
-        <button
-          className={`save-button ${saved ? 'is-saved' : ''}`}
-          aria-label={`${saved ? 'Unsave' : 'Save'} ${event.title}`}
-          aria-pressed={saved}
-          disabled={!ready || pending}
-          onClick={() => void toggleSaved('event', event.id)}
-        >
-          <Icon name="bookmark" fill={saved ? 'currentColor' : 'none'} />
-        </button>
-        {event.is_private && (
-          <span className="private-label">
-            <Icon name="lock" />
-            Private import
+          <span className="gig-time-open">
+            {event.datetime ? 'Time TBA' : event.date_label || 'Date TBA'}
           </span>
         )}
-      </div>
-      <div className="event-card-body">
-        <div className="event-tags">
+      </p>
+      <div className="gig-main">
+        <h4>
+          <Link href={`/events/${encodeURIComponent(event.id)}`}>
+            {event.title}
+          </Link>
+        </h4>
+        {acts.length > 0 && (
+          <p className="gig-acts">
+            with {acts.slice(0, SHOWN_ACTS).join(', ')}
+            {acts.length > SHOWN_ACTS &&
+              ` and ${acts.length - SHOWN_ACTS} more`}
+          </p>
+        )}
+        <p className="gig-place">
+          {event.venue.city && (
+            <span className="city-tag" data-stock={cityStock(event.venue.city)}>
+              {event.venue.city}
+            </span>
+          )}
+          <span>{event.venue.name || 'Venue to be announced'}</span>
+        </p>
+        <p className="event-tags">
+          {event.status !== 'scheduled' && (
+            <span className="status-tag">{event.status.replace('_', ' ')}</span>
+          )}
+          {event.is_private && (
+            <span className="private-label">
+              <Icon name="lock" />
+              Private import
+            </span>
+          )}
+          {event.import_details?.status && (
+            <span>{event.import_details.status}</span>
+          )}
           {event.genres.map((genre) => (
             <span className="genre-tag" key={genre}>
               {genre}
             </span>
           ))}
-          {event.status !== 'scheduled' && (
-            <span className="status-tag">{event.status.replace('_', ' ')}</span>
-          )}
-        </div>
-        <h3>
-          <Link href={`/events/${encodeURIComponent(event.id)}`}>
-            {event.title}
-          </Link>
-        </h3>
-        <p className="venue-line">
-          <Icon name="location" />
-          <span>
-            {[event.venue.name, event.venue.city].filter(Boolean).join(' / ') ||
-              'Venue to be announced'}
-          </span>
-        </p>
-        <p className="show-time">
-          {event.datetime
-            ? formatTime(event.datetime, event.date_only)
-            : event.date_label || 'Date to be announced'}
-          {event.import_details?.status && (
-            <span>{event.import_details.status}</span>
-          )}
         </p>
         {event.reason && <p className="muted-note">{event.reason}</p>}
         {savedView && (
@@ -105,19 +92,21 @@ export default function EventCard({
             onStatusSaved={onStatusSaved}
           />
         )}
-        <div className="event-card-footer">
-          <span>
-            {event.is_private ? 'Your concert history' : event.source.name}
-          </span>
-          <Link
-            href={`/events/${encodeURIComponent(event.id)}`}
-            className="show-link"
-            aria-label={`View ${event.title}`}
-          >
-            View show <Icon name="arrow" />
-          </Link>
-        </div>
       </div>
+      {event.image_url && (
+        <div className="gig-picture">
+          <Image src={event.image_url} alt="" fill sizes="140px" />
+        </div>
+      )}
+      <button
+        className={`save-button ${saved ? 'is-saved' : ''}`}
+        aria-label={`${saved ? 'Unsave' : 'Save'} ${event.title}`}
+        aria-pressed={saved}
+        disabled={!ready || pending}
+        onClick={() => void toggleSaved('event', event.id)}
+      >
+        <Icon name="bookmark" fill={saved ? 'currentColor' : 'none'} />
+      </button>
     </article>
   );
 }

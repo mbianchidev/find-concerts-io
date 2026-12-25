@@ -1,3 +1,4 @@
+import { setTimeout as pause } from 'node:timers/promises';
 import { z } from 'zod';
 import type { Event } from '@/types';
 import { isWebUrl } from '@/lib/schema';
@@ -5,7 +6,10 @@ import { AppError } from './errors';
 import { readLimitedBody } from './http';
 import { parseConcertDate } from './imports';
 import { logger } from './logger';
-import { classifyGenres } from './scraper';
+import { classifyGenres } from './genres';
+import { supportedImage } from './images';
+import { CITY_DETAILS } from './venue-feeds';
+import type { TrackedCity } from '@/lib/cities';
 
 const webUrl = z.string().refine(isWebUrl);
 
@@ -183,6 +187,10 @@ const ticketmasterEvent = z.object({
       })
     )
     .optional(),
+  images: z
+    .array(z.object({ url: webUrl, width: z.number(), ratio: z.string() }))
+    .optional()
+    .catch(undefined),
   _embedded: z.object({
     venues: z
       .array(
@@ -231,28 +239,75 @@ export class TicketmasterClient {
     private fetcher: typeof fetch = fetch
   ) {}
 
-  async searchEvents(
-    query: string,
-    city = '',
-    genre = 'Rock'
-  ): Promise<{ events: Event[]; warnings: string[] }> {
-    if (!this.key)
-      throw new AppError(
-        503,
-        'TICKETMASTER_NOT_CONFIGURED',
-        'Set TICKETMASTER_API_KEY on the server to enable additional event searches.'
-      );
+  async searchEvents(query: string, city = '', genre = 'Rock') {
     const params = new URLSearchParams({
-      apikey: this.key,
       keyword: query,
       classificationName: genre,
       size: '30',
       sort: 'date,asc',
     });
     if (city) params.set('city', city);
+    const { events, warnings, skipped } = this.normalize(
+      (await this.page(params)).records
+    );
+    if (skipped)
+      warnings.push(
+        `${skipped} provider record(s) were outside the supported genres and were not imported.`
+      );
+    return { events, warnings };
+  }
+
+  /** Reads every upcoming rock and metal listing for one tracked city. */
+  async cityEvents(city: TrackedCity, delayMs = 250) {
+    const { countryCode, localName, country } = CITY_DETAILS[city];
+    const records: unknown[] = [];
+    const warnings: string[] = [];
+    for (const classificationName of ['Rock', 'Metal']) {
+      let pages = 1;
+      // The provider refuses results past the first thousand.
+      for (let page = 0; page < Math.min(pages, 5); page++) {
+        const result = await this.page(
+          new URLSearchParams({
+            countryCode,
+            city: localName,
+            classificationName,
+            size: '200',
+            page: String(page),
+            sort: 'date,asc',
+          })
+        );
+        records.push(...result.records);
+        pages = result.pages;
+        await pause(delayMs);
+      }
+      if (pages > 5)
+        warnings.push('The provider listed more events than can be read.');
+    }
+    const result = this.normalize(records);
+    return {
+      warnings: [...warnings, ...result.warnings],
+      skipped: result.skipped,
+      events: result.events.map((event) => ({
+        ...event,
+        venue: { ...event.venue, city, country },
+      })),
+    };
+  }
+
+  private async page(params: URLSearchParams) {
+    if (!this.key)
+      throw new AppError(
+        503,
+        'TICKETMASTER_NOT_CONFIGURED',
+        'Set TICKETMASTER_API_KEY on the server to enable additional event searches.'
+      );
+    params.set('apikey', this.key);
     const result = providerData(
       z.object({
-        page: z.object({ totalElements: z.number() }),
+        page: z.object({
+          totalElements: z.number(),
+          totalPages: z.number().optional(),
+        }),
         _embedded: z.object({ events: z.array(z.unknown()) }).optional(),
       }),
       await providerJson(
@@ -266,9 +321,17 @@ export class TicketmasterClient {
         'INVALID_PROVIDER_RESPONSE',
         'Ticketmaster reported events but supplied no event records.'
       );
+    return {
+      records: result._embedded?.events || [],
+      pages: result.page.totalPages || 1,
+    };
+  }
+
+  private normalize(records: unknown[]) {
     const events: Event[] = [];
     const warnings: string[] = [];
-    for (const raw of result._embedded?.events || []) {
+    let skipped = 0;
+    for (const raw of records) {
       const parsed = ticketmasterEvent.safeParse(raw);
       if (!parsed.success) {
         warnings.push(
@@ -296,11 +359,13 @@ export class TicketmasterClient {
           .join(' ')
       );
       if (!genres.length) {
-        warnings.push(
-          'A provider record was outside the supported genres and was not imported.'
-        );
+        skipped++;
         continue;
       }
+      const image = item.images
+        ?.filter((entry) => entry.ratio === '16_9' && entry.width >= 500)
+        .sort((a, b) => a.width - b.width)[0];
+      const image_url = supportedImage(image?.url, item.url);
       events.push({
         id: `ticketmaster:${item.id}`,
         title: item.name,
@@ -318,6 +383,8 @@ export class TicketmasterClient {
         ],
         genres,
         url: item.url,
+        image_url,
+        image_kind: image_url ? 'event' : undefined,
         status:
           item.dates.status?.code === 'cancelled'
             ? 'cancelled'
@@ -331,10 +398,11 @@ export class TicketmasterClient {
           name: 'Ticketmaster',
           url: 'https://www.ticketmaster.com',
           fetched_at: new Date().toISOString(),
+          genre_basis: 'calendar',
         },
       });
     }
-    return { events, warnings };
+    return { events, warnings, skipped };
   }
 }
 

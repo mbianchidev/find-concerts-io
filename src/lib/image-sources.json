@@ -8,7 +8,9 @@
     "https://www.paradiso.nl",
     "https://patronaat.nl",
     "https://ekko.nl",
-    "https://occii.org"
+    "https://occii.org",
+    "https://www.lido-berlin.de",
+    "https://www.astra-berlin.de"
   ],
   "imageHosts": [
     "dice-media.imgix.net",
@@ -25,6 +27,15 @@
     "assets.paradiso.nl",
     "patronaat.nl",
     "ekko.nl",
-    "occii.org"
+    "occii.org",
+    "alcatrazmilano.it",
+    "www.magazzinigenerali.org",
+    "www.santeria.milano.it",
+    "www.circolomagnolia.it",
+    "electricballroom.co.uk",
+    "www.electricbrixton.uk.com",
+    "scala.co.uk",
+    "s1.ticketm.net",
+    "kulturhaeuser-production.s3.eu-central-1.amazonaws.com"
   ]
 }

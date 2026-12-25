@@ -18,11 +18,9 @@ export default function ErrorPage({
   return (
     <main className="container" id="main" tabIndex={-1}>
       <div className="page-intro">
-        <p className="eyebrow">SOMETHING DID NOT LOAD</p>
-        <h1>The show is not over.</h1>
+        <h1>This page did not load</h1>
         <p className="intro-copy">
-          This page could not be loaded. Try again, and check the server logs if
-          the problem continues.
+          Try again. If it keeps failing, the server logs have the details.
         </p>
         <button className="button" onClick={reset}>
           Try again

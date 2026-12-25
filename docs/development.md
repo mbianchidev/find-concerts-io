@@ -49,11 +49,10 @@ of leaving a web server running without its collector. Shutdown allows 30 second
 for current work before forcefully stopping remaining processes; unfinished jobs
 are recovered through their existing queue leases after restart.
 
-Collection covers The Underworld and The Black Heart in London, metal.de's
-public concert calendar for Berlin, and Metal Agenda for Amsterdam, Haarlem,
-and Utrecht. Dutch city calendars also list surrounding towns; those are excluded
-unless their exact city matches. Additional verified venue profiles retain rooms
-with no currently listed gigs. Coverage is not a guarantee of every venue or show.
+Collection covers Berlin, Amsterdam, London, and Milan, plus Haarlem and Utrecht.
+See [gig sources](sources.md) for the venues, the genre rules, and how to add one.
+Dutch city calendars also list surrounding towns; those are excluded unless their
+exact city matches. Coverage is not a guarantee of every venue or gig.
 
 The collector checks robots.txt once per origin per run, honors crawl delay,
 and waits at least 1.5 seconds between requests, including redirects. A 403 or
@@ -202,16 +201,28 @@ Protect backups, encrypt the volume where required, and define retention.
 Do not run `docker compose down --volumes` unless you intend to delete the data.
 
 The production image excludes local environment files, workbooks, and databases.
-No hosting provider or registry is assumed. The legacy Pages deployment was
-replaced by CI; this repository no longer produces a static `out/` deployment.
+No hosting provider or registry is assumed for the hosted app.
+
+## Public site
+
+`.github/workflows/publish.yml` collects gigs, builds the static site, and deploys
+it to GitHub Pages at 04:17 and 16:17 UTC, on every push to `main`, and on manual
+dispatch. Runs from other branches build the site but do not deploy it.
+
+The SQLite database, artist genres, and pictures are kept between runs in the
+Actions cache. If the cache is lost, the next run starts from scratch and takes
+longer; nothing else breaks. A failing source is a warning and its earlier gigs
+stay listed. The run fails, and the live site stays as it is, when no upcoming gigs
+are left. GitHub pauses scheduled workflows in public repositories after 60 days
+without repository activity; re-enable the workflow in the Actions tab.
 
 ## CI
 
 The workflow retains `.github/workflows/deploy.yml` so it can be manually
-dispatched on the feature branch before migration merges. Its name is now `CI`;
+dispatched on the feature branch before migration merges. Its name is `CI`;
 it never deploys to Pages. It validates installs, dependency advisories, lint,
 types, unit/API tests, formatting, production build, browser/accessibility/load
-flows, and a production container's web and worker startup.
+flows, the static export, and a production container's web and worker startup.
 
 Public-repository draft PRs skip the expensive job. A ready PR, main push,
 or manual dispatch runs full validation. For a draft, manually select its
@@ -221,8 +232,9 @@ canceled because deployment is no longer part of this workflow.
 
 ## Visual assets
 
-Fonts are self-hosted from the Fontsource packages (DM Sans and Barlow Condensed).
-The generic concert crowd photo is from
-[Unsplash](https://images.unsplash.com/photo-1506157786151-b8491531f063).
-It is a decorative stock image, not a photograph of any listed artist or show.
+Archivo Variable is self-hosted from its Fontsource package. Its width axis sets both
+the condensed headings and the wide city names.
+`public/crowd.jpg` is a stock photo from
+[Unsplash](https://images.unsplash.com/photo-1506157786151-b8491531f063) that the
+interface no longer uses.
 Venue posters remain attributed through the original event listing.

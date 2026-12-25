@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  gigTitle,
   parseMetalAgendaPage,
   parseMetalDeCalendar,
   metalDeSearches,
@@ -242,4 +243,12 @@ test('public search requests use the published genre taxonomy and reject changed
       metalDeSearches('https://calendar.example.test/search', '<form></form>'),
     /genre filters/
   );
+});
+
+test('ticket notices are dropped from gig titles without touching band names', () => {
+  assert.equal(gigTitle('uitverkocht Mock Anvil'), 'Mock Anvil');
+  assert.equal(gigTitle('Mock Anvil & Co – SOLD OUT!'), 'Mock Anvil & Co');
+  assert.equal(gigTitle('Mock Anvil | SOLD OUT'), 'Mock Anvil');
+  assert.equal(gigTitle('The Sold Out Tour'), 'The Sold Out Tour');
+  assert.equal(gigTitle('Sold Out'), 'Sold Out');
 });

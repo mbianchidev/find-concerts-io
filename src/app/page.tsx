@@ -1,11 +1,11 @@
 'use client';
 
 import { Suspense } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { z } from 'zod';
 import { useApp } from '@/components/AppProvider';
+import CityBoard from '@/components/CityBoard';
 import EventList from '@/components/EventList';
 import ConcertSort from '@/components/ConcertSort';
 import GenreFilters from '@/components/GenreFilters';
@@ -13,26 +13,37 @@ import Icon from '@/components/Icon';
 import SearchBar from '@/components/SearchBar';
 import { AccountGate, ErrorState, LoadingGrid, Pager } from '@/components/Ui';
 import { useApiData, useApiPage } from '@/lib/api';
+import { cityStock, TRACKED_CITIES } from '@/lib/cities';
 import {
+  citySummarySchema,
   eventSchema,
   searchFiltersSchema,
   sourceStatusSchema,
 } from '@/lib/schema';
+import { STATIC_SITE } from '@/lib/site';
 import { formatDate, localCalendarDate } from '@/lib/utils';
 
 const sourcesSchema = z.array(sourceStatusSchema);
+const citiesSchema = z.array(citySummarySchema);
+
+const VIEWS = [
+  ['all', 'All gigs'],
+  ['for-you', 'For you'],
+  ['trending', 'Most saved'],
+] as const;
 
 function Discovery() {
   const params = useSearchParams();
   const router = useRouter();
   const { user, ready } = useApp();
-  const view = params.get('view') || 'all';
+  const view = STATIC_SITE ? 'all' : params.get('view') || 'all';
   const filters = searchFiltersSchema.parse(Object.fromEntries(params));
   const { genre } = filters;
+  const today = localCalendarDate();
   const query = new URLSearchParams({
     page: params.get('page') || '1',
-    limit: '12',
-    today: localCalendarDate(),
+    limit: '40',
+    today,
   });
   Object.entries(filters).forEach(([key, value]) => {
     if (value) query.set(key, value);
@@ -46,6 +57,11 @@ function Discovery() {
     view !== 'for-you' || (!!user && ready)
   );
   const sources = useApiData('/sources', sourcesSchema);
+  const cities = useApiData(`/cities/tracked?today=${today}`, citiesSchema);
+  const checked = sources.data
+    ?.map((source) => source.last_run || '')
+    .sort()
+    .at(-1);
 
   const update = (values: Record<string, string | undefined>) => {
     const next = new URLSearchParams(params);
@@ -54,54 +70,36 @@ function Discovery() {
       if (value) next.set(key, value);
       else next.delete(key);
     });
-    router.replace(`/${next.size ? `?${next}` : ''}#shows`, { scroll: false });
+    router.replace(`/${next.size ? `?${next}` : ''}`, { scroll: false });
   };
 
+  const total = results.data?.meta.total;
   return (
-    <main id="main" tabIndex={-1}>
+    <main
+      id="main"
+      tabIndex={-1}
+      data-stock={filters.city && cityStock(filters.city)}
+    >
       <div className="container">
-        <section className="hero" aria-labelledby="discovery-title">
-          <div>
-            <p className="eyebrow">
-              <span className="status-dot" />
-              METAL / HARDCORE / ROCK / PUNK
-            </p>
-            <h1 id="discovery-title">
-              Find your
-              <br />
-              next <span>gig.</span>
-            </h1>
-            <p className="hero-copy">
-              Stage diving or 2stepping in the pit, you choose.
-            </p>
-            <div className="hero-links">
-              <a className="show-link" href="#shows">
-                Browse gigs <Icon name="arrow" />
-              </a>
-              <span className="hero-note">Venue and specialist calendars</span>
-            </div>
-          </div>
-          <div className="gig-pass" aria-hidden="true">
-            <div className="pass-picture">
-              <Image
-                src="/crowd.jpg"
-                alt=""
-                fill
-                sizes="(max-width: 520px) 90vw, 45vw"
-                priority
-              />
-              <div className="pass-caption">
-                SEE YOU
-                <br />
-                IN THE PIT.
-              </div>
-            </div>
-            <div className="pass-spine">
-              <span>METAL / HARDCORE / ROCK / PUNK</span>
-            </div>
-            <span className="pass-sticker">BRING EARPLUGS.</span>
-          </div>
-        </section>
+        <div className="masthead">
+          <h1>Rock and metal gigs</h1>
+          <p>
+            Read from venue programmes and metal calendars.
+            {checked && ` Last checked ${formatDate(checked)}.`}
+          </p>
+        </div>
+        <CityBoard
+          cities={
+            cities.data ||
+            TRACKED_CITIES.map((city) => ({ city, event_count: 0 }))
+          }
+          loading={cities.isPending}
+          value={filters.city}
+          onChange={(city) =>
+            update({ city, location: undefined, venue: undefined })
+          }
+        />
+        <ErrorState error={cities.error} retry={() => void cities.refetch()} />
         <SearchBar
           key={JSON.stringify(filters)}
           initial={filters}
@@ -117,11 +115,12 @@ function Discovery() {
               sort: Object.keys(next).length ? filters.sort : undefined,
             })
           }
-        />
-        <GenreFilters
-          value={genre}
-          onChange={(next) => update({ genre: next })}
-        />
+        >
+          <GenreFilters
+            value={genre}
+            onChange={(next) => update({ genre: next })}
+          />
+        </SearchBar>
         <section
           className="listing-section"
           id="shows"
@@ -131,24 +130,53 @@ function Discovery() {
             <div>
               <h2 id="shows-title">
                 {view === 'for-you'
-                  ? 'Gigs you might like.'
+                  ? 'Gigs you might like'
                   : view === 'trending'
-                    ? 'Gigs people saved.'
+                    ? 'Gigs people saved'
                     : filters.period === 'past'
-                      ? 'Past gigs.'
+                      ? 'Past gigs'
                       : filters.period === 'today'
-                        ? 'Gigs today.'
-                        : 'Gigs.'}
+                        ? 'Gigs today'
+                        : filters.city
+                          ? `Gigs in ${filters.city}`
+                          : 'All gigs'}
               </h2>
               <p className="result-count" role="status">
-                {results.data
-                  ? `${results.data.meta.total} ${results.data.meta.total === 1 ? 'show' : 'shows'}${view === 'trending' ? (filters.sort ? ' with account saves' : ' ranked by real account saves') : ' from venue and specialist calendars'}`
+                {total !== undefined
+                  ? `${total} ${total === 1 ? 'gig' : 'gigs'}`
                   : view === 'for-you' && !user
                     ? 'Sign in for gig recommendations.'
                     : 'Loading gigs...'}
               </p>
             </div>
             <div className="listing-controls">
+              {filters.city && (
+                <button
+                  className="text-button"
+                  onClick={() => update({ city: undefined, venue: undefined })}
+                >
+                  Show all cities
+                </button>
+              )}
+              {!STATIC_SITE && (
+                <div
+                  className="filter-segments"
+                  role="group"
+                  aria-label="Concert view"
+                >
+                  {VIEWS.map(([value, label]) => (
+                    <button
+                      key={value}
+                      aria-pressed={view === value}
+                      onClick={() =>
+                        update({ view: value === 'all' ? undefined : value })
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <ConcertSort
                 value={filters.sort}
                 onChange={(sort) => update({ sort })}
@@ -160,32 +188,6 @@ function Discovery() {
                       : undefined
                 }
               />
-              <div
-                className="filter-segments"
-                role="group"
-                aria-label="Concert view"
-              >
-                <button
-                  aria-pressed={view === 'all'}
-                  onClick={() => update({ view: undefined })}
-                >
-                  All shows
-                </button>
-                <button
-                  aria-pressed={view === 'for-you'}
-                  onClick={() => update({ view: 'for-you' })}
-                >
-                  <Icon name="bookmark" />
-                  For you
-                </button>
-                <button
-                  aria-pressed={view === 'trending'}
-                  onClick={() => update({ view: 'trending' })}
-                >
-                  <Icon name="bolt" />
-                  Trending
-                </button>
-              </div>
             </div>
           </div>
           {view === 'for-you' && !user ? (
@@ -199,32 +201,37 @@ function Discovery() {
                 error={results.error}
                 retry={() => void results.refetch()}
               />
-              <EventList
-                events={results.data?.data || []}
-                loading={results.isPending}
-                emptyMessage={
-                  view === 'for-you'
-                    ? 'Save a gig or follow a band or venue to get recommendations.'
-                    : view === 'trending'
-                      ? 'No upcoming shows have account saves in this area yet. Try All shows to browse every listing.'
-                      : undefined
-                }
-              />
+              {!results.error && (
+                <EventList
+                  events={results.data?.data || []}
+                  loading={results.isPending}
+                  emptyMessage={
+                    view === 'for-you'
+                      ? 'Save a gig or follow a band or venue to get recommendations.'
+                      : view === 'trending'
+                        ? 'Nobody has saved an upcoming gig here yet. All gigs shows every listing.'
+                        : undefined
+                  }
+                />
+              )}
               {results.data && (
                 <Pager
                   page={results.data.meta.page}
                   total={results.data.meta.total}
                   hasNext={results.data.meta.has_next}
-                  onChange={(page) => update({ page: String(page) })}
+                  onChange={(page) => {
+                    update({ page: String(page) });
+                    document.getElementById('shows')?.scrollIntoView();
+                  }}
                 />
               )}
             </>
           )}
         </section>
-        {!user && (
+        {!user && !STATIC_SITE && (
           <section className="scene-banner">
             <div>
-              <h2>Save your gigs.</h2>
+              <h2>Keep your gigs in one place</h2>
               <p>
                 Sign in to sync saves, follow bands and venues, or import your
                 concert spreadsheet.
@@ -235,36 +242,6 @@ function Discovery() {
             </Link>
           </section>
         )}
-        <div className="source-strip">
-          <span>CHECK WITH THE VENUE BEFORE YOU BOOK.</span>
-          {sources.data?.map((source) => (
-            <a
-              key={source.id}
-              href={source.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={
-                source.error ||
-                (source.last_run
-                  ? `Collected ${formatDate(source.last_run)}`
-                  : 'Not collected yet')
-              }
-            >
-              <span className="status-dot" />
-              {source.name}
-              <span className={source.error ? 'source-error' : ''}>
-                {source.event_count} shows
-              </span>
-            </a>
-          ))}
-          <Link href="/sources">
-            Source status <Icon name="arrow" width="13" height="13" />
-          </Link>
-        </div>
-        <ErrorState
-          error={sources.error}
-          retry={() => void sources.refetch()}
-        />
       </div>
     </main>
   );

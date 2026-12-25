@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  ArtistGenres,
+  classifyGenres,
+  genresFromArtists,
+} from '../src/server/genres';
+import { ConcertStore } from '../src/server/store';
+
+const tags = (...entries: [string, number][]) =>
+  entries.map(([name, count]) => ({ name, count }));
+
+test('similar words from other scenes are not treated as rock or metal', () => {
+  assert.deepEqual(classifyGenres('pop rock'), []);
+  assert.deepEqual(classifyGenres('hardcore techno, happy hardcore'), []);
+  assert.deepEqual(classifyGenres('alternative rock'), ['Rock']);
+  assert.deepEqual(classifyGenres('sludge'), ['Metal']);
+});
+
+test('artist genres follow the community votes on the matching artist', () => {
+  assert.deepEqual(
+    genresFromArtists('MØCK ANVIL', [
+      {
+        name: 'Mock Anvil',
+        tags: tags(['doom metal', 8], ['hard rock', 1], ['swedish', 9]),
+      },
+      { name: 'Mock Anvil Tribute', tags: tags(['pop', 20]) },
+    ]),
+    ['Metal']
+  );
+  assert.deepEqual(
+    genresFromArtists('Fictional Crooner', [
+      { name: 'Fictional Crooner', tags: tags(['pop', 9], ['rock', 1]) },
+    ]),
+    []
+  );
+});
+
+test('ambiguous and unknown names are never guessed', () => {
+  assert.equal(genresFromArtists('Nobody Yet', []), null);
+  assert.equal(
+    genresFromArtists('Echo', [
+      { name: 'Echo', tags: tags(['punk', 3]) },
+      { name: 'Echo', tags: tags(['jazz', 2]) },
+    ]),
+    null
+  );
+  assert.equal(
+    genresFromArtists('Echo', [
+      { name: 'Echo', disambiguation: 'punk band' },
+      { name: 'Echo', disambiguation: 'house producer' },
+    ]),
+    null
+  );
+  assert.deepEqual(
+    genresFromArtists('Solo Static', [
+      { name: 'Solo Static', disambiguation: 'Italian punk band' },
+    ]),
+    ['Punk']
+  );
+});
+
+test('artist lookups retry load shedding, cache results, and report outages', async () => {
+  const store = new ConcertStore(':memory:');
+  let calls = 0;
+  const flaky: typeof fetch = async (_, options) => {
+    calls++;
+    assert.match(
+      new Headers(options?.headers).get('user-agent') || '',
+      /FindConcertsIO/
+    );
+    return calls === 1
+      ? new Response('busy', { status: 503 })
+      : Response.json({
+          artists: [{ name: 'Mock Anvil', tags: tags(['thrash metal', 4]) }],
+        });
+  };
+  try {
+    const genres = new ArtistGenres(store, flaky, 0);
+    assert.deepEqual(await genres.lookup('Mock Anvil'), ['Metal']);
+    assert.deepEqual(await genres.lookup('mock  anvil'), ['Metal']);
+    assert.equal(calls, 2);
+
+    let failures = 0;
+    const offline = new ArtistGenres(
+      store,
+      async () => {
+        failures++;
+        return new Response('no', { status: 500 });
+      },
+      0
+    );
+    for (const name of ['One', 'Two', 'Three', 'Four'])
+      assert.equal(await offline.lookup(name), undefined);
+    assert.equal(failures, 3);
+    assert.equal(offline.warnings.size, 1);
+  } finally {
+    store.close();
+  }
+});

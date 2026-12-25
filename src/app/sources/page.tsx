@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { useApp } from '@/components/AppProvider';
 import { ErrorState, PageIntro } from '@/components/Ui';
 import { apiData, useApiData } from '@/lib/api';
+import { cityStock, TRACKED_CITIES } from '@/lib/cities';
 import { sourceStatusSchema } from '@/lib/schema';
 
 const sourcesSchema = z.array(sourceStatusSchema);
@@ -44,39 +45,63 @@ export default function SourcesPage() {
       void client.invalidateQueries({ queryKey: ['jobs'] });
     },
   });
+  const cities = [
+    ...new Set([
+      ...TRACKED_CITIES,
+      ...(sources.data?.map((source) => source.city) || []),
+    ]),
+  ];
   return (
     <main className="container" id="main" tabIndex={-1}>
-      <PageIntro eyebrow="SOURCES" title="Where we get the gigs.">
+      <PageIntro title="Where we get the gigs">
         <p>
-          Venue calendars in London, metal.de for Berlin, and Metal Agenda for
-          Amsterdam, Haarlem, and Utrecht. We don&apos;t have every gig. Check
-          the venue&apos;s listing before you book.
+          Venue programmes in Berlin, Amsterdam, London, and Milan, plus
+          metal.de for Berlin and Metal Agenda for the Netherlands. Plenty of
+          rooms are still missing, so check the venue&apos;s own listing too.
         </p>
       </PageIntro>
       <div className="account-grid">
         <section className="panel">
-          <h2>Collection status.</h2>
+          <h2>Collection status</h2>
           <ErrorState
             error={sources.error}
             retry={() => void sources.refetch()}
           />
-          {sources.data?.map((source) => (
-            <div className="source-card" key={source.id}>
-              <a href={source.url} target="_blank" rel="noopener noreferrer">
-                {source.name}
-              </a>
-              <p>
-                {source.event_count} upcoming matching shows.{' '}
-                {source.last_run
-                  ? `Last collection: ${new Date(source.last_run).toLocaleString('en-GB')}.`
-                  : 'Not collected yet.'}
-              </p>
-              {source.error && (
-                <p className="source-error" role="status">
-                  {source.error}
-                </p>
-              )}
-            </div>
+          {cities.map((city) => (
+            <section className="source-city" key={city}>
+              <h3>
+                <span className="city-tag" data-stock={cityStock(city)}>
+                  {city}
+                </span>
+              </h3>
+              {sources.data
+                ?.filter((source) => source.city === city)
+                .map((source) => (
+                  <div className="source-card" key={source.id}>
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {source.name}
+                    </a>
+                    <span>
+                      {source.event_count}{' '}
+                      {source.event_count === 1 ? 'gig' : 'gigs'}
+                    </span>
+                    <p>
+                      {source.last_run
+                        ? `Last collected ${new Date(source.last_run).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`
+                        : 'Not collected yet.'}
+                    </p>
+                    {source.error && (
+                      <p className="source-error" role="status">
+                        {source.error}
+                      </p>
+                    )}
+                  </div>
+                ))}
+            </section>
           ))}
           <button
             className="button button-outline"
@@ -86,30 +111,36 @@ export default function SourcesPage() {
           </button>
         </section>
         <aside className="panel">
-          <h2>How collection works.</h2>
+          <h2>How collection works</h2>
           <p>
-            Every run checks robots.txt, stays on curated HTTPS origins, waits
-            at least 1.5 seconds between requests on the same origin, and reads
-            at most 40 detail pages per official venue. Berlin searches cover
-            the next year through the calendar&apos;s public search form.
+            Each run checks robots.txt first, reads only known venue and
+            calendar websites, and waits at least 1.5 seconds between requests
+            to the same site. If a site refuses, we stop there.
           </p>
           <p className="muted-note">
-            Blocked pages, missing dates, and changed layouts are reported.
-            Access restrictions are not bypassed. Unknown dates and genres are
-            never invented, and existing records are retained on failure.
-            Calendar categories are identified separately from artist subgenres.
-            Dates without a published start time stay all-day listings.
+            Most venues do not label genres. When theirs is missing, we look up
+            the billed artists on{' '}
+            <a
+              href="https://musicbrainz.org"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              MusicBrainz
+            </a>{' '}
+            and keep the gig only if its community tags say rock, metal, punk,
+            or hardcore. Unknown or ambiguous names are left out rather than
+            guessed.
           </p>
           <p className="muted-note">
-            Private workbook data is never sent to these websites. The app
-            stores factual event metadata and links back to the original
-            listings, not copied artist biographies.
+            A gig listed by both a calendar and its venue is shown once, with
+            the venue&apos;s details. We keep facts and a link to the original
+            listing, not artist biographies.
           </p>
         </aside>
       </div>
       {user?.role === 'admin' && (
         <section className="panel" style={{ marginTop: 30 }}>
-          <h2>Collector administration.</h2>
+          <h2>Collector administration</h2>
           <p>
             Background worker:{' '}
             {jobs.data?.worker_online ? 'online' : 'offline or not yet started'}

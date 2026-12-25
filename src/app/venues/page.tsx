@@ -9,8 +9,7 @@ export default function VenuesPage() {
     <DirectoryPage
       endpoint="/venues"
       schema={venueSchema}
-      eyebrow="VENUES"
-      title="Find a venue."
+      title="Find a venue"
       description="Venues from the listings. You can follow one even when it has no upcoming gigs."
       render={(venues) => <VenueList venues={venues} />}
     />

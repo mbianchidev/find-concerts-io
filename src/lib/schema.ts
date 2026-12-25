@@ -5,6 +5,7 @@ import type {
   ImportReport,
   Notification,
   SavedItem,
+  CitySummary,
   SourceStatus,
   Tour,
   User,
@@ -85,14 +86,22 @@ export const eventSchema: z.ZodType<Event> = z.object({
   lineup: z.array(z.string().max(500)).max(100),
   genres: z.array(z.string().max(100)).max(30),
   url: link,
-  image_url: link.optional(),
+  image_url: z
+    .union([
+      link,
+      // Pictures bundled with the exported public site.
+      z.string().regex(/^(?:\/[\w-]+)*\/images\/gigs\/[a-f0-9]+\.webp$/),
+    ])
+    .optional(),
   image_kind: z.enum(['event', 'artist', 'venue']).optional(),
   source: z.object({
     id: z.string().max(100),
     name: z.string().max(300),
     url: link,
     fetched_at: z.string().max(80),
-    genre_basis: z.enum(['description', 'calendar']).optional(),
+    genre_basis: z
+      .enum(['description', 'calendar', 'venue', 'artist'])
+      .optional(),
   }),
   status: z.enum(['scheduled', 'cancelled', 'postponed', 'sold_out']),
   popularity: z.number().int().nonnegative(),
@@ -166,10 +175,24 @@ export const notificationSchema: z.ZodType<Notification> = z.object({
   read_at: z.string().nullable(),
 });
 
+export const citySummarySchema: z.ZodType<CitySummary> = z.object({
+  city: z.string(),
+  event_count: z.number(),
+  next: z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      datetime: z.string(),
+      venue: z.string(),
+    })
+    .optional(),
+});
+
 export const sourceStatusSchema: z.ZodType<SourceStatus> = z.object({
   id: z.string(),
   name: z.string(),
   url: z.string(),
+  city: z.string(),
   last_run: z.string().nullable(),
   event_count: z.number(),
   error: z.string().nullable(),

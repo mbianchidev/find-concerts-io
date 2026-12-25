@@ -13,6 +13,14 @@ import {
   sortEvents,
   trendingEvents,
 } from '@/lib/concerts';
+import {
+  catalogueQuerySchema,
+  cityNames,
+  citySummaries,
+  directoryPage,
+  eventPage,
+  eventsById,
+} from '@/lib/catalogue';
 import { calendarFile } from '@/lib/calendar';
 import {
   checkOrigin,
@@ -47,17 +55,7 @@ import { spotifyClient, TicketmasterClient } from './providers';
 import { readLimitedBody } from './http';
 import { resolveVenueLocation } from './venue-location';
 
-const pagination = searchFiltersSchema.safeExtend({
-  page: z.coerce.number().int().min(1).max(10000).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(24),
-  past: z.enum(['true', 'false']).optional(),
-  saved: z.enum(['true', 'false']).optional(),
-  view: z.enum(['all', 'trending']).optional(),
-  ids: z.string().max(6000).optional(),
-  today: z.iso.date().optional(),
-});
-
-const savedPagination = pagination.safeExtend({
+const savedPagination = catalogueQuerySchema.safeExtend({
   status: savedConcertStatusSchema.optional(),
 });
 
@@ -65,67 +63,8 @@ function data(value: unknown, status = 200, headers?: HeadersInit): Response {
   return Response.json({ data: value }, { status, headers });
 }
 
-function page<T>(
-  items: T[],
-  query: z.infer<typeof pagination>,
-  matchingEvents?: Event[]
-): Response {
-  const result: PageResult<T> = {
-    data: items.slice((query.page - 1) * query.limit, query.page * query.limit),
-    meta: {
-      total: items.length,
-      page: query.page,
-      limit: query.limit,
-      has_next: query.page * query.limit < items.length,
-      ...(matchingEvents
-        ? {
-            venues: collectVenues(matchingEvents).map((venue) => ({
-              id: venue.id,
-              name: venue.name,
-              city: venue.city,
-              event_count: venue.event_count,
-            })),
-          }
-        : {}),
-    },
-  };
-  return Response.json(result);
-}
-
-function selectEvents(
-  events: Event[],
-  query: z.infer<typeof pagination>,
-  defaultPeriod: SearchFilters['period'] = 'all'
-) {
-  const period =
-    query.period ||
-    (query.past === 'true' || query.date || query.date_from || query.date_to
-      ? 'all'
-      : defaultPeriod);
-  const matching = filterEvents(
-    events,
-    { ...query, period, venue: undefined },
-    query.today
-  );
-  return {
-    matching,
-    selected: filterEvents(matching, { venue: query.venue }),
-  };
-}
-
-function eventPage(
-  events: Event[],
-  query: z.infer<typeof pagination>,
-  defaultPeriod: SearchFilters['period'] = 'all',
-  ranked = false
-): Response {
-  const { matching, selected } = selectEvents(events, query, defaultPeriod);
-  return page(
-    ranked && !query.sort ? selected : sortEvents(selected, query.sort),
-    query,
-    matching
-  );
-}
+const pageOf = (...input: Parameters<typeof eventPage>) =>
+  Response.json(eventPage(...input));
 
 async function bodyBytes(request: Request, limit: number): Promise<Buffer> {
   if (Number(request.headers.get('content-length')) > limit)
@@ -246,7 +185,8 @@ async function route(request: Request, store: ConcertStore): Promise<Response> {
       'set-cookie': endSession(request, store),
     });
 
-  const query = () => pagination.parse(Object.fromEntries(url.searchParams));
+  const query = () =>
+    catalogueQuerySchema.parse(Object.fromEntries(url.searchParams));
   const catalogue = () =>
     z
       .array(eventSchema)
@@ -263,27 +203,22 @@ async function route(request: Request, store: ConcertStore): Promise<Response> {
             .map((event) => event.venue)
         : []),
     ];
-    const cities = new Map(
-      venues
-        .map((venue) => venue.city.trim())
-        .filter(Boolean)
-        .map((city) => [artistKey(city), city])
-    );
-    return data([...cities.values()].sort((a, b) => a.localeCompare(b)));
+    return data(cityNames(venues));
   }
+  if (path === 'cities/tracked' && method === 'GET')
+    return data(citySummaries(catalogue(), query().today));
 
   if (path === 'events' && method === 'GET') {
     const filters = query();
     let events = catalogue();
     if (filters.ids !== undefined) {
-      const ids = new Set(filters.ids.split(',').filter(Boolean));
-      if (ids.size > 30)
+      if (new Set(filters.ids.split(',').filter(Boolean)).size > 30)
         throw new AppError(
           422,
           'TOO_MANY_IDS',
           'Request at most 30 concert IDs at once.'
         );
-      events = events.filter((event) => ids.has(event.id));
+      events = eventsById(events, filters.ids);
     }
     if (filters.saved === 'true') {
       const user = requireUser(request, store);
@@ -297,7 +232,7 @@ async function route(request: Request, store: ConcertStore): Promise<Response> {
     }
     if (filters.view === 'trending')
       events = trendingEvents(events, filters.location, filters.today);
-    return eventPage(events, filters, 'upcoming', filters.view === 'trending');
+    return pageOf(events, filters, 'upcoming', filters.view === 'trending');
   }
   const eventRoute = /^events\/([^/]+)(?:\/(calendar|similar|location))?$/.exec(
     path
@@ -331,7 +266,7 @@ async function route(request: Request, store: ConcertStore): Promise<Response> {
     }
     if (eventRoute[2] === 'similar') {
       const filters = query();
-      return eventPage(
+      return pageOf(
         recommendEvents(store.events(null), [], filters.today, event),
         filters,
         'upcoming',
@@ -340,60 +275,29 @@ async function route(request: Request, store: ConcertStore): Promise<Response> {
     }
     return data(event);
   }
-  if (['artists', 'venues', 'tours'].includes(path) && method === 'GET') {
+  if (
+    (path === 'artists' || path === 'venues' || path === 'tours') &&
+    method === 'GET'
+  ) {
     const filters = query();
-    const { matching, selected: events } = selectEvents(
-      catalogue(),
-      filters,
-      'upcoming'
-    );
-    if (path === 'artists')
-      return page(
-        collectArtists(events).filter(
-          (artist) =>
-            !filters.artist ||
-            artist.name.toLowerCase().includes(filters.artist.toLowerCase())
-        ),
+    const saved =
+      path === 'venues' && filters.saved === 'true'
+        ? new Set(
+            store
+              .saves(requireUser(request, store).id)
+              .filter((item) => item.type === 'venue')
+              .map((item) => item.id)
+          )
+        : undefined;
+    return Response.json(
+      directoryPage(
+        path,
+        catalogue(),
+        (events) => store.venues(events),
         filters,
-        matching
-      );
-    if (path === 'venues') {
-      const saved =
-        filters.saved === 'true'
-          ? new Set(
-              store
-                .saves(requireUser(request, store).id)
-                .filter((item) => item.type === 'venue')
-                .map((item) => item.id)
-            )
-          : undefined;
-      const contains = (value: string, search?: string) =>
-        !search || artistKey(value).includes(artistKey(search));
-      const venues = store
-        .venues(events)
-        .filter(
-          (venue) =>
-            (!filters.city ||
-              artistKey(venue.city) === artistKey(filters.city)) &&
-            contains(
-              [venue.name, venue.city, venue.country].join(' '),
-              filters.location
-            ) &&
-            contains((venue.genres || []).join(' '), filters.genre) &&
-            (!filters.venue || venue.id === filters.venue) &&
-            (!(
-              filters.artist ||
-              filters.date ||
-              filters.date_from ||
-              filters.date_to ||
-              (filters.period && filters.period !== 'upcoming')
-            ) ||
-              venue.event_count > 0) &&
-            (!saved || saved.has(venue.id))
-        );
-      return page(venues, filters, matching);
-    }
-    return page(collectTours(events), filters, matching);
+        saved
+      )
+    );
   }
   if (path === 'sources' && method === 'GET')
     return data(sourceStatuses(store));
@@ -401,7 +305,7 @@ async function route(request: Request, store: ConcertStore): Promise<Response> {
   if (path === 'me/events' && method === 'GET') {
     const user = requireUser(request, store);
     const filters = query();
-    return eventPage(store.events(user.id, true), filters);
+    return pageOf(store.events(user.id, true), filters);
   }
   if (path === 'me/recommendations' && method === 'GET') {
     const user = requireUser(request, store);
@@ -410,7 +314,7 @@ async function route(request: Request, store: ConcertStore): Promise<Response> {
       ...store.events(null, true),
       ...store.events(user.id, true),
     ];
-    return eventPage(
+    return pageOf(
       recommendEvents(candidates, store.saves(user.id), filters.today).filter(
         (event) => !event.is_private
       ),
@@ -436,7 +340,7 @@ async function route(request: Request, store: ConcertStore): Promise<Response> {
       events.push(...store.events(user.id, true));
       filters.sort ||= 'date_desc';
     }
-    return eventPage(
+    return pageOf(
       filterSavedEvents(events, saves, filters.status, archive),
       filters
     );

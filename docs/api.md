@@ -24,6 +24,7 @@ City options include persistent public venues, even with no upcoming concerts.
 | `/artists`, `/tours`                  | GET               | Derived public directories                                                              |
 | `/venues`                             | GET               | Persistent public venues and filtered upcoming counts; `saved=true` requires an account |
 | `/cities`                             | GET               | Public city facet; never includes private import locations                              |
+| `/cities/tracked`                     | GET               | Upcoming gig count and next gig for each tracked city                                   |
 | `/me/cities`                          | GET               | Public cities plus the signed-in owner's explicitly mapped private cities               |
 | `/sources`                            | GET               | Venue collection status and errors                                                      |
 | `/me/events`                          | GET               | Owned private concert imports                                                           |
@@ -110,7 +111,8 @@ and genre filters can return these empty venues; artist/date filters require a
 matching gig in the chosen period/range. Counts describe collected matching shows, not a claim that
 the venue has no other concerts.
 
-Event sources may include `genre_basis: "calendar"` or `"description"`.
+Event sources may include `genre_basis`: `"venue"`, `"artist"`, `"calendar"`, or
+`"description"`. See [gig sources](sources.md).
 Specialist-calendar categories are not independently verified artist subgenres.
 An explicit concert date without a published start time uses `date_only: true`;
 no local start time or UTC offset is invented.

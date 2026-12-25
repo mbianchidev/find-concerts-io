@@ -11,6 +11,7 @@ import {
   venueSearchUrl,
 } from '@/lib/maps';
 import { venueCoordinatesSchema } from '@/lib/schema';
+import { STATIC_SITE } from '@/lib/site';
 import Icon from './Icon';
 import { ErrorState } from './Ui';
 
@@ -66,27 +67,29 @@ export default function VenueMap({
           </p>
         </div>
         <div className="venue-map-actions">
-          <button
-            type="button"
-            className="button"
-            aria-disabled={lookup.isPending}
-            aria-busy={lookup.isPending}
-            aria-expanded={open}
-            aria-controls={`${id}-map`}
-            onClick={() => {
-              if (lookup.isPending) return;
-              if (open) setOpen(false);
-              else if (point) setOpen(true);
-              else lookup.mutate();
-            }}
-          >
-            <Icon name="location" />
-            {lookup.isPending
-              ? 'Finding venue...'
-              : open
-                ? 'Hide venue map'
-                : 'Show venue map'}
-          </button>
+          {(point || !STATIC_SITE) && (
+            <button
+              type="button"
+              className="button button-outline"
+              aria-disabled={lookup.isPending}
+              aria-busy={lookup.isPending}
+              aria-expanded={open}
+              aria-controls={`${id}-map`}
+              onClick={() => {
+                if (lookup.isPending) return;
+                if (open) setOpen(false);
+                else if (point) setOpen(true);
+                else lookup.mutate();
+              }}
+            >
+              <Icon name="location" />
+              {lookup.isPending
+                ? 'Finding venue...'
+                : open
+                  ? 'Hide venue map'
+                  : 'Show venue map'}
+            </button>
+          )}
           <a
             className="show-link"
             href={urls?.external || venueSearchUrl(venue)}
@@ -99,7 +102,7 @@ export default function VenueMap({
         </div>
       </div>
       <ErrorState error={lookup.error} />
-      {open && urls ? (
+      {open && urls && (
         <iframe
           id={`${id}-map`}
           className="venue-map-frame"
@@ -109,21 +112,10 @@ export default function VenueMap({
           referrerPolicy="no-referrer"
           sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
         />
-      ) : (
-        <div className="venue-map-placeholder" id={`${id}-map`}>
-          <Icon name="location" width="36" height="36" />
-          <p>
-            {lookup.isPending
-              ? 'Looking up the public venue location...'
-              : 'Show the venue pin on OpenStreetMap, with drag and + / - zoom controls.'}
-          </p>
-        </div>
       )}
       <p className="muted-note">
-        Loading the map or following a map link connects your browser to
-        OpenStreetMap. Missing public venue locations are looked up only when
-        you choose Show venue map. You can open the map directly if the embedded
-        map is blocked.
+        The map and its links connect your browser to OpenStreetMap, only when
+        you use them.
       </p>
       <p className="venue-map-attribution">
         &copy;{' '}

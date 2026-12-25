@@ -16,6 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "scrape": "tsx scripts/scrape.ts",
+    "export:catalogue": "tsx scripts/export-catalogue.ts",
+    "build:static": "NEXT_PUBLIC_STATIC_SITE=1 next build",
     "worker": "tsx scripts/worker.ts",
     "import:workbook": "tsx scripts/import-workbook.ts",
     "account:admin": "tsx scripts/admin.ts",
@@ -34,8 +36,7 @@
     "node": "^22.13.0 || >=24"
   },
   "dependencies": {
-    "@fontsource/barlow-condensed": "^5.3.0",
-    "@fontsource/dm-sans": "^5.3.0",
+    "@fontsource-variable/archivo": "^5.3.1",
     "@sentry/node": "^11.11.0",
     "@tanstack/react-query": "^5.107.1",
     "css-select": "^7.0.0",
@@ -69,6 +70,7 @@
     "husky": "^9.1.7",
     "postcss": "^8.5.31",
     "prettier": "^3.9.10",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
     "write-excel-file": "^4.1.1"

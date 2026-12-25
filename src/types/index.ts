@@ -17,7 +17,7 @@ export interface EventSource {
   name: string;
   url: string;
   fetched_at: string;
-  genre_basis?: 'description' | 'calendar';
+  genre_basis?: 'description' | 'calendar' | 'venue' | 'artist';
 }
 
 export interface ImportDetails {
@@ -156,10 +156,17 @@ export interface VenueFacet {
   event_count: number;
 }
 
+export interface CitySummary {
+  city: string;
+  event_count: number;
+  next?: { id: string; title: string; datetime: string; venue: string };
+}
+
 export interface SourceStatus {
   id: string;
   name: string;
   url: string;
+  city: string;
   last_run: string | null;
   event_count: number;
   error: string | null;

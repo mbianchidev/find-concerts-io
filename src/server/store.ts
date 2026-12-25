@@ -13,6 +13,7 @@ import type {
 } from '@/types';
 import { artistKey, collectVenues, isUpcoming, venueKey } from '@/lib/concerts';
 import type { ParsedImport } from './imports';
+import { mergeGig, sameGig } from './merge';
 import { AppError } from './errors';
 import {
   eventSchema,
@@ -335,31 +336,35 @@ export class ConcertStore {
             'PRIVATE_PUBLICATION',
             'Private workbook records cannot enter the public catalogue.'
           );
-        const existing = this.db
+        const row = this.db
           .prepare('SELECT owner_id, payload FROM events WHERE id = ?')
           .get(event.id);
-        if (existing && existing.owner_id !== null)
+        if (row && row.owner_id !== null)
           throw new AppError(
             409,
             'EVENT_CONFLICT',
             'A public event cannot replace a private record.'
           );
-        if (existing && !event.image_url) {
-          const previous = eventSchema.parse(
-            JSON.parse(String(existing.payload))
-          );
+        const existing = row
+          ? eventSchema.parse(JSON.parse(String(row.payload)))
+          : this.listedGig(event);
+        if (existing && existing.source.id !== event.source.id)
+          event = mergeGig(existing, event);
+        else if (existing)
           event = {
             ...event,
-            image_url: previous.image_url,
-            image_kind: previous.image_kind,
+            id: existing.id,
+            image_url: event.image_url || existing.image_url,
+            image_kind: event.image_url
+              ? event.image_kind
+              : existing.image_kind,
           };
-        }
         this.db
           .prepare(
             `
           INSERT INTO events (id, owner_id, identity, starts_at, source_id, payload, updated_at)
           VALUES (?, NULL, ?, ?, ?, ?, ?)
-          ON CONFLICT(id) DO UPDATE SET starts_at = excluded.starts_at, payload = excluded.payload, updated_at = excluded.updated_at
+          ON CONFLICT(id) DO UPDATE SET starts_at = excluded.starts_at, source_id = excluded.source_id, payload = excluded.payload, updated_at = excluded.updated_at
         `
           )
           .run(
@@ -377,6 +382,17 @@ export class ConcertStore {
       this.db.prepare("DELETE FROM cache WHERE key = 'public-catalogue'").run();
       return added;
     });
+  }
+
+  private listedGig(event: Event): Event | undefined {
+    if (!event.datetime) return undefined;
+    return this.db
+      .prepare(
+        "SELECT payload FROM events WHERE owner_id IS NULL AND (substr(starts_at, 1, 10) = ? OR json_extract(payload, '$.url') = ?)"
+      )
+      .all(event.datetime.slice(0, 10), event.url)
+      .map((row) => eventSchema.parse(JSON.parse(String(row.payload))))
+      .find((candidate) => sameGig(candidate, event));
   }
 
   importEvents(userId: string, parsed: ParsedImport): ImportReport {

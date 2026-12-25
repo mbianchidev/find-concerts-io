@@ -86,3 +86,63 @@ test('Ticketmaster normalization uses explicit venue-local dates and reports inv
   assert.equal(result.events[0].venue.city, 'Example City');
   assert.equal(result.warnings.length, 1);
 });
+
+test('Ticketmaster city collection reads every page and files gigs under the tracked city', async () => {
+  const requests: URLSearchParams[] = [];
+  const show = (id: string, genre: string) => ({
+    id,
+    name: 'Mock Anvil',
+    url: `https://www.ticketmaster.it/event/${id}`,
+    dates: { start: { localDate: '2099-04-03' } },
+    classifications: [{ genre: { name: genre } }],
+    _embedded: {
+      venues: [
+        {
+          name: 'Mock Hall',
+          city: { name: 'Milano' },
+          country: { name: 'Italia' },
+        },
+      ],
+    },
+  });
+  const fetcher: typeof fetch = async (input) => {
+    const params = new URL(String(input)).searchParams;
+    requests.push(params);
+    const metal = params.get('classificationName') === 'Metal';
+    return Response.json({
+      page: { totalElements: 3, totalPages: metal ? 1 : 2 },
+      _embedded: {
+        events: [
+          show(
+            `${params.get('classificationName')}-${params.get('page')}`,
+            params.get('page') === '1' ? 'Pop Rock' : 'Metal'
+          ),
+        ],
+      },
+    });
+  };
+  const result = await new TicketmasterClient(
+    'synthetic-key',
+    fetcher
+  ).cityEvents('Milan', 0);
+  assert.deepEqual(
+    requests.map((params) => [
+      params.get('city'),
+      params.get('countryCode'),
+      params.get('classificationName'),
+      params.get('page'),
+    ]),
+    [
+      ['Milano', 'IT', 'Rock', '0'],
+      ['Milano', 'IT', 'Rock', '1'],
+      ['Milano', 'IT', 'Metal', '0'],
+    ]
+  );
+  assert.equal(result.events.length, 2);
+  assert.equal(result.skipped, 1);
+  assert.ok(
+    result.events.every(
+      ({ venue }) => venue.city === 'Milan' && venue.country === 'Italy'
+    )
+  );
+});

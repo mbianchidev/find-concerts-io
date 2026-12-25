@@ -12,12 +12,12 @@ export default function ArtistList({
   if (loading) return <LoadingGrid />;
   if (!artists.length)
     return (
-      <EmptyState title="No artists found.">
+      <EmptyState title="No artists found">
         <p>Try another name or collect more venue listings.</p>
       </EmptyState>
     );
   return (
-    <div className="event-grid">
+    <div className="entity-list">
       {artists.map((artist) => (
         <ArtistCard key={artist.id} artist={artist} />
       ))}

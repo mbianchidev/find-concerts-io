@@ -5,10 +5,13 @@ import { z } from 'zod';
 import type { SearchFilters, VenueFacet } from '@/types';
 import { useApiData } from '@/lib/api';
 import { artistKey } from '@/lib/concerts';
+import { weekendRange } from '@/lib/utils';
 import Icon from './Icon';
 import { ErrorState } from './Ui';
 
 const citiesSchema = z.array(z.string());
+
+type Period = NonNullable<SearchFilters['period']>;
 
 export default function SearchBar({
   onSearch,
@@ -18,6 +21,7 @@ export default function SearchBar({
   venues = [],
   venuesPending = false,
   defaultPeriod = 'upcoming',
+  children,
 }: {
   onSearch: (filters: SearchFilters) => void;
   initial?: SearchFilters;
@@ -25,14 +29,15 @@ export default function SearchBar({
   scope?: string;
   venues?: VenueFacet[];
   venuesPending?: boolean;
-  defaultPeriod?: SearchFilters['period'];
+  defaultPeriod?: Period;
+  children?: React.ReactNode;
 }) {
   const id = useId();
   const [place, setPlace] = useState(initial.city || initial.location || '');
   const [artist, setArtist] = useState(initial.artist || '');
   const [from, setFrom] = useState(initial.date_from || initial.date || '');
   const [to, setTo] = useState(initial.date_to || initial.date || '');
-  const [period, setPeriod] = useState(
+  const [period, setPeriod] = useState<Period>(
     initial.period ||
       (initial.date || initial.date_from || initial.date_to
         ? 'all'
@@ -40,6 +45,34 @@ export default function SearchBar({
   );
   const [venue, setVenue] = useState(initial.venue || '');
   const cities = useApiData(citiesPath, citiesSchema, scope);
+
+  const search = (
+    dates: { from: string; to: string; period: Period } = { from, to, period }
+  ) => {
+    const city =
+      cities.data?.find((value) => artistKey(value) === artistKey(place)) ||
+      (initial.city && artistKey(initial.city) === artistKey(place)
+        ? initial.city
+        : undefined);
+    onSearch({
+      city: city || undefined,
+      location: city ? undefined : place.trim() || undefined,
+      artist: artist.trim() || undefined,
+      date_from: dates.from || undefined,
+      date_to: dates.to || undefined,
+      period: dates.period,
+      venue: venue || undefined,
+    });
+  };
+  const weekend = weekendRange();
+  const isWeekend = from === weekend.from && to === weekend.to;
+  const presets = [
+    { label: 'Upcoming', from: '', to: '', period: 'upcoming' },
+    { label: 'Today', from: '', to: '', period: 'today' },
+    { label: 'This weekend', ...weekend, period: 'all' },
+    { label: 'All dates', from: '', to: '', period: 'all' },
+    { label: 'Past', from: '', to: '', period: 'past' },
+  ] as const;
 
   return (
     <>
@@ -49,82 +82,93 @@ export default function SearchBar({
         aria-label="Find concerts"
         onSubmit={(event) => {
           event.preventDefault();
-          const city =
-            cities.data?.find(
-              (value) => artistKey(value) === artistKey(place)
-            ) ||
-            (initial.city && artistKey(initial.city) === artistKey(place)
-              ? initial.city
-              : undefined);
-          onSearch({
-            city: city || undefined,
-            location: city ? undefined : place.trim() || undefined,
-            artist: artist.trim() || undefined,
-            date_from: from || undefined,
-            date_to: to || undefined,
-            period,
-            venue: venue || undefined,
-          });
+          search();
         }}
       >
-        <div className="search-field">
-          <label htmlFor={`${id}-place`}>
-            <Icon name="location" />
-            Where
-          </label>
-          <input
-            id={`${id}-place`}
-            list={`${id}-cities`}
-            value={place}
-            onChange={(event) => setPlace(event.target.value)}
-            placeholder="City, venue, or country"
-            maxLength={250}
-            disabled={cities.isPending}
-          />
-          <datalist id={`${id}-cities`}>
-            {cities.data?.map((value) => (
-              <option key={value} value={value} />
-            ))}
-          </datalist>
-        </div>
-        <div className="search-field">
-          <label htmlFor={`${id}-artist`}>
-            <Icon name="music" />
-            Who
-          </label>
-          <input
-            id={`${id}-artist`}
-            value={artist}
-            onChange={(event) => setArtist(event.target.value)}
-            placeholder="An artist or a support act"
-            maxLength={250}
-          />
-        </div>
-        <fieldset className="search-field date-filter">
-          <legend>
-            <Icon name="calendar" />
-            When
-          </legend>
-          <div className="date-presets" role="group" aria-label="Concert dates">
-            {(
-              [
-                ['upcoming', 'Upcoming'],
-                ['today', 'Today'],
-                ['past', 'Past'],
-                ['all', 'All dates'],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                type="button"
-                key={value}
-                aria-pressed={period === value}
-                onClick={() => setPeriod(value)}
-              >
-                {label}
-              </button>
-            ))}
+        <div className="search-line">
+          <div className="search-field">
+            <label htmlFor={`${id}-artist`}>Who</label>
+            <input
+              id={`${id}-artist`}
+              value={artist}
+              onChange={(event) => setArtist(event.target.value)}
+              placeholder="Band or support act"
+              maxLength={250}
+            />
           </div>
-          <div className="date-range">
+          <div className="search-field">
+            <label htmlFor={`${id}-place`}>Where</label>
+            <input
+              id={`${id}-place`}
+              list={`${id}-cities`}
+              value={place}
+              onChange={(event) => setPlace(event.target.value)}
+              placeholder="City or venue"
+              maxLength={250}
+              disabled={cities.isPending}
+            />
+            <datalist id={`${id}-cities`}>
+              {cities.data?.map((value) => (
+                <option key={value} value={value} />
+              ))}
+            </datalist>
+          </div>
+          <button className="button search-submit" type="submit">
+            <Icon name="search" />
+            Find gigs
+          </button>
+          <button
+            className="search-clear text-button"
+            type="button"
+            onClick={() => {
+              setPlace('');
+              setArtist('');
+              setFrom('');
+              setTo('');
+              setPeriod(defaultPeriod);
+              setVenue('');
+              onSearch({});
+            }}
+          >
+            Clear
+          </button>
+        </div>
+        <div className="filter-row">
+          <div className="chip-row" role="group" aria-label="Concert dates">
+            {presets.map((preset) => {
+              const ranged = !!preset.from;
+              return (
+                <button
+                  type="button"
+                  className="chip"
+                  key={preset.label}
+                  aria-pressed={
+                    ranged
+                      ? isWeekend
+                      : !from && !to && period === preset.period
+                  }
+                  onClick={() => {
+                    setFrom(preset.from);
+                    setTo(preset.to);
+                    setPeriod(preset.period);
+                    search(preset);
+                  }}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+          {children}
+        </div>
+        <details
+          className="advanced-filters"
+          open={
+            initial.venue || ((from || to) && !isWeekend) ? true : undefined
+          }
+        >
+          <summary>Exact dates and venue</summary>
+          <div className="advanced-options">
             <label htmlFor={`${id}-from`}>
               From
               <input
@@ -151,62 +195,37 @@ export default function SearchBar({
                 }}
               />
             </label>
-          </div>
-        </fieldset>
-        <button className="button search-submit" type="submit">
-          <Icon name="search" />
-          Find shows
-        </button>
-        <button
-          className="search-clear text-button"
-          type="button"
-          onClick={() => {
-            setPlace('');
-            setArtist('');
-            setFrom('');
-            setTo('');
-            setPeriod(defaultPeriod);
-            setVenue('');
-            onSearch({});
-          }}
-        >
-          Clear
-        </button>
-        <details
-          className="advanced-filters"
-          open={initial.venue ? true : undefined}
-        >
-          <summary>Advanced filters</summary>
-          <div className="advanced-options">
-            <label htmlFor={`${id}-venue`}>Venue</label>
-            <select
-              id={`${id}-venue`}
-              value={venue}
-              disabled={venuesPending}
-              onChange={(event) => setVenue(event.target.value)}
-              aria-describedby={`${id}-venue-help`}
-            >
-              <option value="">
-                {venuesPending ? 'Loading venues...' : 'All matching venues'}
-              </option>
-              {venue && !venues.some((item) => item.id === venue) && (
-                <option value={venue} disabled>
-                  {venuesPending
-                    ? 'Loading selected venue...'
-                    : 'Selected venue has no matching shows'}
+            <div>
+              <label htmlFor={`${id}-venue`}>Venue</label>
+              <select
+                id={`${id}-venue`}
+                value={venue}
+                disabled={venuesPending}
+                onChange={(event) => setVenue(event.target.value)}
+                aria-describedby={`${id}-venue-help`}
+              >
+                <option value="">
+                  {venuesPending ? 'Loading venues...' : 'All matching venues'}
                 </option>
-              )}
-              {venues.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                  {item.city ? ` / ${item.city}` : ''} ({item.event_count})
-                </option>
-              ))}
-            </select>
-            <p className="form-help" id={`${id}-venue-help`}>
-              Counts include all shows matching the applied filters, before
-              choosing a venue.
-            </p>
+                {venue && !venues.some((item) => item.id === venue) && (
+                  <option value={venue} disabled>
+                    {venuesPending
+                      ? 'Loading selected venue...'
+                      : 'Selected venue has no matching gigs'}
+                  </option>
+                )}
+                {venues.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                    {item.city ? ` / ${item.city}` : ''} ({item.event_count})
+                  </option>
+                ))}
+              </select>
+              <p className="form-help" id={`${id}-venue-help`}>
+                Counts cover every gig matching the applied filters. Press Find
+                gigs to apply.
+              </p>
+            </div>
           </div>
         </details>
       </form>

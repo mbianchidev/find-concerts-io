@@ -4,6 +4,7 @@ import AppProvider from '@/components/AppProvider';
 import Header from '@/components/Header';
 import { AppNotice } from '@/components/Ui';
 import Telemetry from '@/components/Telemetry';
+import { STATIC_SITE } from '@/lib/site';
 import { THEME_COLORS, THEME_SCRIPT } from '@/lib/theme';
 import './globals.css';
 
@@ -11,11 +12,11 @@ const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Find Concerts IO',
+    default: 'Rock and metal gigs / Find Concerts',
     template: '%s / Find Concerts',
   },
   description:
-    'Find metal, hardcore, rock, and punk gigs. Filter by city, date, and venue. Save gigs and keep your private concert history.',
+    'Upcoming rock, metal, punk, and hardcore gigs in Berlin, Amsterdam, London, and Milan, read from venue programmes and specialist calendars.',
   keywords: [
     'metal concerts',
     'hardcore punk',
@@ -62,12 +63,11 @@ export default function RootLayout({
           <footer className="site-footer">
             <div className="container footer-inner">
               <p>
-                Find Concerts IO. Confirm dates and ticket availability with the
-                venue before booking.
+                Dates and tickets change. Check with the venue before you book.
               </p>
               <div className="footer-links">
                 <Link href="/sources">Sources</Link>
-                <Link href="/integrations">Integrations</Link>
+                {!STATIC_SITE && <Link href="/integrations">Integrations</Link>}
                 <Link href="/privacy">Privacy</Link>
                 <a
                   href="https://github.com/synctune-music/find-concerts-io"

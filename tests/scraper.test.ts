@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { classifyGenres } from '../src/server/genres';
 import {
-  classifyGenres,
   parseSourcePage,
   SOURCES,
   trustedSourceUrl,
@@ -9,8 +9,8 @@ import {
   collectConcerts,
   shouldRefreshSourceEvent,
   collectionDue,
+  sourceStatuses,
 } from '../src/server/scraper';
-import { CALENDAR_SOURCES } from '../src/server/calendars';
 import { ConcertStore } from '../src/server/store';
 import { concert } from './fixtures';
 
@@ -91,7 +91,7 @@ test('refreshing one city cannot postpone another source that is due for schedul
   const interval = 6 * 60 * 60 * 1000;
   try {
     assert.equal(collectionDue(store, interval, now), true);
-    for (const source of [...SOURCES, ...CALENDAR_SOURCES]) {
+    for (const source of sourceStatuses(store)) {
       store.db
         .prepare('INSERT INTO source_runs VALUES (?, ?, 0, NULL)')
         .run(source.id, new Date(now).toISOString());
@@ -123,10 +123,37 @@ test('city-scoped collection checks robots before requesting a calendar and pres
   try {
     store.upsertPublic([concert()]);
     const results = await collectConcerts(store, true, ['Amsterdam']);
-    assert.equal(results.length, 1);
     assert.match(results[0].error || '', /robots\.txt disallows/);
-    assert.deepEqual(calls, ['https://www.metalagenda.nl/robots.txt']);
+    assert.ok(results.every((result) => result.error));
+    assert.ok(calls.every((url) => url.endsWith('/robots.txt')));
     assert.equal(store.events(null, true).length, 1);
+  } finally {
+    store.close();
+  }
+});
+
+test('a dropped connection is retried once, and a second drop is an explicit error', async (context) => {
+  const store = new ConcertStore(':memory:');
+  const calls: string[] = [];
+  context.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string | URL | Request) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.startsWith('https://www.metalagenda.nl/') && calls.length > 1)
+        return new Response('', { status: 403 });
+      throw new TypeError('fetch failed');
+    }
+  );
+  try {
+    const results = await collectConcerts(store, true, ['Amsterdam']);
+    const count = (origin: string) =>
+      calls.filter((url) => url === `${origin}/robots.txt`).length;
+    assert.equal(count('https://www.metalagenda.nl'), 2);
+    assert.match(results[0].error || '', /HTTP 403/);
+    assert.equal(count('https://www.melkweg.nl'), 2);
+    assert.match(results[1].error || '', /could not be reached/);
   } finally {
     store.close();
   }
@@ -149,13 +176,15 @@ test('a failed robots request is not retried for other city calendars on the sam
       'Haarlem',
       'Utrecht',
     ]);
-    assert.equal(results.length, 3);
     assert.ok(
       results.every((result) =>
         result.error?.includes('robots.txt returned HTTP 503')
       )
     );
-    assert.deepEqual(calls, ['https://www.metalagenda.nl/robots.txt']);
+    assert.deepEqual(
+      calls.filter((url) => url.startsWith('https://www.metalagenda.nl/')),
+      ['https://www.metalagenda.nl/robots.txt']
+    );
   } finally {
     store.close();
   }
@@ -220,6 +249,7 @@ test(
           return new Response(
             `<meta property="og:image" content="${origin}/images/synthetic-tour.jpg">`
           );
+        if (!url.startsWith(origin)) return new Response('', { status: 503 });
         throw new Error(`Unexpected synthetic fetch: ${url}`);
       }
     );
@@ -232,7 +262,7 @@ test(
       assert.equal(event.image_kind, 'event');
       assert.equal(calls.filter((url) => url === tour).length, 1);
       assert.equal(
-        calls.filter((url) => url.endsWith('/robots.txt')).length,
+        calls.filter((url) => url === `${origin}/robots.txt`).length,
         1
       );
       assert.ok(

@@ -55,3 +55,7 @@ next-env.d.ts
 # Browser test artifacts
 /playwright-report/
 /test-results/
+
+# Exported public catalogue
+/public/catalogue.json
+/public/images/gigs/

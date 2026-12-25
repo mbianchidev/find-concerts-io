@@ -2,7 +2,7 @@ export type Theme = 'dark' | 'light';
 
 export const THEME_KEY = 'find-concerts-theme';
 export const THEME_EVENT = 'concerts-theme-changed';
-export const THEME_COLORS = { dark: '#111824', light: '#f5f6f2' };
+export const THEME_COLORS = { dark: '#121212', light: '#ffffff' };
 
 export const THEME_SCRIPT = `(() => {
   let theme = 'dark';
