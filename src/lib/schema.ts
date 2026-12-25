@@ -92,7 +92,9 @@ export const eventSchema: z.ZodType<Event> = z.object({
     name: z.string().max(300),
     url: link,
     fetched_at: z.string().max(80),
-    genre_basis: z.enum(['description', 'calendar']).optional(),
+    genre_basis: z
+      .enum(['description', 'calendar', 'venue', 'artist'])
+      .optional(),
   }),
   status: z.enum(['scheduled', 'cancelled', 'postponed', 'sold_out']),
   popularity: z.number().int().nonnegative(),
@@ -170,6 +172,7 @@ export const sourceStatusSchema: z.ZodType<SourceStatus> = z.object({
   id: z.string(),
   name: z.string(),
   url: z.string(),
+  city: z.string(),
   last_run: z.string().nullable(),
   event_count: z.number(),
   error: z.string().nullable(),

@@ -35,6 +35,7 @@ export const CALENDAR_SOURCES: CalendarSource[] = [
     city: 'Berlin',
     country: 'Germany',
     venueAliases: {
+      astra: 'Astra Kulturhaus',
       binuu: 'Bi Nuu',
       'kesselhaus in der kulturbrauerei': 'Kesselhaus Berlin',
     },

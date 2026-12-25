@@ -24,6 +24,15 @@ import {
   parseMetalDeCalendar,
   type CalendarResult,
 } from './calendars';
+import { ArtistGenres, classifyGenres } from './genres';
+import { TicketmasterClient } from './providers';
+import {
+  CITY_DETAILS,
+  localDateTime,
+  readVenueFeed,
+  VENUE_FEEDS,
+  type TrackedCity,
+} from './venue-feeds';
 
 export interface ConcertSource {
   id: string;
@@ -31,6 +40,7 @@ export interface ConcertSource {
   url: string;
   linkSelector: string;
   venue: Venue;
+  parser?: undefined;
 }
 
 export const SOURCES: ConcertSource[] = [
@@ -64,7 +74,7 @@ export const SOURCES: ConcertSource[] = [
   },
 ];
 
-const COLLECTION_SOURCES = [...SOURCES, ...CALENDAR_SOURCES];
+const COLLECTION_SOURCES = [...SOURCES, ...CALENDAR_SOURCES, ...VENUE_FEEDS];
 
 const MAX_PAGE_BYTES = 3 * 1024 * 1024;
 const MAX_PAGES = 40;
@@ -100,25 +110,6 @@ export function trustedSourceUrl(
   } catch {
     return false;
   }
-}
-
-export function classifyGenres(text: string): string[] {
-  const content = text.replace(/Metal Hammer|Rock Sound|Punknews/gi, '');
-  const matches: [string, RegExp][] = [
-    [
-      'Metal',
-      /\b(?:metal|metalcore|deathcore|thrash|djent|doom|blackened|grindcore|deathjazz)\b/i,
-    ],
-    [
-      'Hardcore punk',
-      /\b(?:hardcore|metalcore|deathcore|mathcore|powerviolence)\b/i,
-    ],
-    ['Rock', /\b(?:rock|grunge|shoegaze|psych-rock|rockabilly)\b/i],
-    ['Punk', /\b(?:punk|ska|skacore)\b/i],
-  ];
-  return matches
-    .filter(([, pattern]) => pattern.test(content))
-    .map(([genre]) => genre);
 }
 
 export function shouldRefreshSourceEvent(
@@ -175,13 +166,11 @@ function londonTime(date: string, time: string): string | undefined {
   const minute = Number(match[2]);
   if (Number(match[1]) < 1 || Number(match[1]) > 12 || minute > 59)
     return undefined;
-  const offset = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/London',
-    timeZoneName: 'shortOffset',
-  })
-    .formatToParts(new Date(`${date}T12:00:00Z`))
-    .find((part) => part.type === 'timeZoneName')?.value;
-  return `${date}T${String(hour).padStart(2, '0')}:${match[2]}:00${offset === 'GMT+1' ? '+01:00' : '+00:00'}`;
+  return localDateTime(
+    date,
+    `${String(hour).padStart(2, '0')}:${match[2]}`,
+    'Europe/London'
+  );
 }
 
 export function parseSourcePage(
@@ -381,7 +370,7 @@ interface SourcePolicy {
 }
 
 async function sourceReader(
-  source: Pick<ConcertSource, 'url'>,
+  source: Pick<ConcertSource, 'url'> & { delayMs?: number },
   policies: Map<string, Promise<SourcePolicy>>
 ) {
   const origin = new URL(source.url).origin;
@@ -402,7 +391,11 @@ async function sourceReader(
       );
       return {
         robots,
-        delay: Math.max(1500, (robots.getCrawlDelay(USER_AGENT) || 0) * 1000),
+        delay: Math.max(
+          1500,
+          source.delayMs || 0,
+          (robots.getCrawlDelay(USER_AGENT) || 0) * 1000
+        ),
         lastRequest: Date.now(),
       };
     })();
@@ -465,22 +458,53 @@ export function collectionDue(
   });
 }
 
+const ticketmasterRun = (city: TrackedCity) =>
+  `ticketmaster-${city.toLowerCase()}`;
+
 export function sourceStatuses(store: ConcertStore): SourceStatus[] {
-  return COLLECTION_SOURCES.map((source) => {
+  const events = store.events(null);
+  const status = (
+    source: Pick<SourceStatus, 'id' | 'name' | 'url' | 'city'>,
+    listed: (event: Event) => boolean
+  ): SourceStatus => {
     const row = store.db
       .prepare('SELECT * FROM source_runs WHERE id = ?')
       .get(source.id);
     return {
-      id: source.id,
-      name: source.name,
-      url: source.url,
+      ...source,
       last_run: row ? String(row.last_run) : null,
-      event_count: store
-        .events(null)
-        .filter((event) => event.source.id === source.id).length,
+      event_count: events.filter(listed).length,
       error: typeof row?.error === 'string' ? row.error : null,
     };
-  });
+  };
+  const ticketmaster = process.env.TICKETMASTER_API_KEY
+    ? (Object.keys(CITY_DETAILS) as TrackedCity[])
+    : [];
+  return [
+    ...COLLECTION_SOURCES.map((source) =>
+      status(
+        {
+          id: source.id,
+          name: source.name,
+          url: source.url,
+          city: source.parser ? source.city : source.venue.city,
+        },
+        (event) => event.source.id === source.id
+      )
+    ),
+    ...ticketmaster.map((city) =>
+      status(
+        {
+          id: ticketmasterRun(city),
+          name: `Ticketmaster ${city}`,
+          url: 'https://www.ticketmaster.com',
+          city,
+        },
+        (event) =>
+          event.source.id === 'ticketmaster' && event.venue.city === city
+      )
+    ),
+  ];
 }
 
 export async function collectConcerts(
@@ -501,7 +525,7 @@ export async function collectConcerts(
   const allSources = COLLECTION_SOURCES;
   const requested = new Set(cities.map(artistKey));
   const cityOf = (source: (typeof allSources)[number]) =>
-    'parser' in source ? source.city : source.venue.city;
+    source.parser ? source.city : source.venue.city;
   const available = new Set(
     allSources.map((source) => artistKey(cityOf(source)))
   );
@@ -513,6 +537,7 @@ export async function collectConcerts(
     );
   const policies = new Map<string, Promise<SourcePolicy>>();
   const photoPages = new Map<string, Promise<PagePhoto | undefined>>();
+  const artistGenres = new ArtistGenres(store);
   let photoRequests = 0;
   for (const source of allSources.filter(
     (entry) => !requested.size || requested.has(artistKey(cityOf(entry)))
@@ -546,16 +571,29 @@ export async function collectConcerts(
     }
     try {
       const reader = await sourceReader(source, policies);
-      const index = await reader.read(source.url);
-      if (index.status !== 200)
-        throw new AppError(
-          502,
-          'SOURCE_HTTP_ERROR',
-          `The listing returned HTTP ${index.status}. No access restrictions were bypassed.`
-        );
+      const readListing = async (url: string) => {
+        const page = await reader.read(url);
+        if (page.status !== 200)
+          throw new AppError(
+            502,
+            'SOURCE_HTTP_ERROR',
+            `The listing returned HTTP ${page.status}. No access restrictions were bypassed.`
+          );
+        return { url, text: page.text };
+      };
+      const listings = [];
+      for (const url of source.parser === 'venue-feed'
+        ? source.pages
+        : [source.url])
+        listings.push(await readListing(url));
+      const [index] = listings;
       const warnings: string[] = [];
-      const sourcePhoto = extractPagePhoto(index.text, source.url);
-      photoPages.set(source.url, Promise.resolve(sourcePhoto));
+      const sourcePhoto =
+        source.parser === 'venue-feed'
+          ? {}
+          : extractPagePhoto(index.text, source.url);
+      if (source.parser !== 'venue-feed')
+        photoPages.set(source.url, Promise.resolve(sourcePhoto));
       const readPhoto = (url: string): Promise<PagePhoto | undefined> => {
         if (!trustedPhotoPageUrl(url)) return Promise.resolve(undefined);
         const previous = photoPages.get(url);
@@ -570,9 +608,10 @@ export async function collectConcerts(
           if (cached)
             return photoSchema.parse(JSON.parse(String(cached.payload)));
           if (photoRequests >= MAX_PHOTO_PAGES) {
-            const message =
-              'The photo-page budget was reached; remaining images will be retried on a later collection.';
-            if (!warnings.includes(message)) warnings.push(message);
+            logger.debug(
+              { source: source.id, url },
+              'Photo-page budget reached; the image is retried on a later collection'
+            );
             return undefined;
           }
           const imageReader = await sourceReader({ url }, policies);
@@ -615,9 +654,15 @@ export async function collectConcerts(
         photoPages.set(url, pending);
         return pending;
       };
-      if ('parser' in source) {
+      if (source.parser) {
         const pages: CalendarResult[] = [];
-        if (source.parser === 'metalagenda') {
+        if (source.parser === 'venue-feed') {
+          pages.push(
+            await readVenueFeed(source, listings, (name) =>
+              artistGenres.lookup(name)
+            )
+          );
+        } else if (source.parser === 'metalagenda') {
           pages.push(parseMetalAgendaPage(index.text, source));
           for (const url of source.extraVenues || []) {
             const page = await reader.read(url);
@@ -757,9 +802,11 @@ export async function collectConcerts(
           }
         }
       }
+      warnings.push(...artistGenres.warnings);
+      artistGenres.warnings.clear();
       if (warnings.length)
         error = `${warnings.length} listing warning(s): ${[...new Set(warnings)].join(' ')}`;
-      if (!collected && !error && !('parser' in source))
+      if (!collected && !error && !source.parser)
         error =
           'No upcoming concerts with explicitly matching genre descriptions were found. Existing records were retained.';
     } catch (cause) {
@@ -780,5 +827,57 @@ export async function collectConcerts(
     results.push({ source: source.name, collected, added, skipped, error });
     logger.info(results.at(-1), 'Concert source collection finished');
   }
+  const key = process.env.TICKETMASTER_API_KEY;
+  if (key) {
+    const tracked = Object.keys(CITY_DETAILS).filter(
+      (city): city is TrackedCity =>
+        !requested.size || requested.has(artistKey(city))
+    );
+    for (const city of tracked)
+      results.push(
+        await collectTicketmaster(store, new TicketmasterClient(key), city)
+      );
+  }
   return results;
+}
+
+async function collectTicketmaster(
+  store: ConcertStore,
+  client: TicketmasterClient,
+  city: TrackedCity
+) {
+  const id = ticketmasterRun(city);
+  let collected = 0;
+  let added = 0;
+  let skipped = 0;
+  let error: string | null = null;
+  try {
+    const result = await client.cityEvents(city);
+    const events = result.events.filter((event) => isUpcoming(event));
+    skipped = result.skipped + result.events.length - events.length;
+    added = store.upsertPublic(events);
+    collected = events.length;
+    if (result.warnings.length)
+      error = `${result.warnings.length} listing warning(s): ${[...new Set(result.warnings)].join(' ')}`;
+  } catch (cause) {
+    error =
+      cause instanceof AppError
+        ? cause.message
+        : 'Ticketmaster listings could not be saved. Existing records were retained; see server logs.';
+    logger.error({ source: id, err: cause }, 'Ticketmaster collection failed');
+  }
+  store.db
+    .prepare(
+      'INSERT OR REPLACE INTO source_runs (id, last_run, event_count, error) VALUES (?, ?, ?, ?)'
+    )
+    .run(id, new Date().toISOString(), collected, error);
+  const result = {
+    source: `Ticketmaster ${city}`,
+    collected,
+    added,
+    skipped,
+    error,
+  };
+  logger.info(result, 'Concert source collection finished');
+  return result;
 }
