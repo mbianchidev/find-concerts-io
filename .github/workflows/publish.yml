@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths-ignore:
       - 'docs/**'
-      - README.md
+      - '**/*.md'
       - LICENSE
       - 'data/**'
   workflow_dispatch:

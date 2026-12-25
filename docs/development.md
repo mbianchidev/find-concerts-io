@@ -206,8 +206,8 @@ No hosting provider or registry is assumed for the hosted app.
 ## Public site
 
 `.github/workflows/publish.yml` collects gigs, builds the static site, and deploys
-it to GitHub Pages at 04:17 and 16:17 UTC, on every push to `main`, and on manual
-dispatch. Runs from other branches build the site but do not deploy it.
+it to GitHub Pages at 04:17 and 16:17 UTC, on every push to `main` that changes more
+than docs, and on manual dispatch. Runs from other branches build the site but do not deploy it.
 
 The SQLite database, artist genres, and pictures are kept between runs in the
 Actions cache. If the cache is lost, the next run starts from scratch and takes
