@@ -13,6 +13,8 @@ const BATCH_SIZE = 10;
 const LOOKUP_DELAY_MS = 1100;
 const MAX_ATTEMPTS = 10;
 const MAX_FAILURES = 3;
+const LOOKUP_FAILED =
+  'Artist genres could not be checked on MusicBrainz; some shows may be missing until the next collection.';
 
 export function classifyGenres(text: string): string[] {
   const content = text
@@ -201,7 +203,10 @@ export class ArtistGenres {
 
   /** Caches the genres of each act, or returns false when that failed. */
   private async fetchGenres(names: string[]): Promise<boolean> {
-    if (this.failures >= MAX_FAILURES) return false;
+    if (this.failures >= MAX_FAILURES) {
+      this.warnings.add(LOOKUP_FAILED);
+      return false;
+    }
     if (Date.now() >= this.deadline) {
       this.warnings.add(
         'The artist lookup time was used up; remaining artists will be checked on a later collection.'
@@ -214,9 +219,7 @@ export class ArtistGenres {
       this.failures = 0;
     } catch (error) {
       this.failures++;
-      this.warnings.add(
-        'Artist genres could not be checked on MusicBrainz; some shows may be missing until the next collection.'
-      );
+      this.warnings.add(LOOKUP_FAILED);
       logger.warn({ err: error }, 'Artist genre lookup failed');
       return false;
     }
@@ -257,7 +260,7 @@ export class ArtistGenres {
         this.lastRequest + this.delayMs * Math.min(attempt, 3) - Date.now();
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       this.lastRequest = Date.now();
-      const response = await this.fetcher(
+      const request = this.fetcher(
         `https://musicbrainz.org/ws/2/artist/?${query}`,
         {
           headers: { 'User-Agent': APP_USER_AGENT, Accept: 'application/json' },
@@ -265,6 +268,14 @@ export class ArtistGenres {
           signal: AbortSignal.timeout(15000),
         }
       );
+      let response: Response;
+      try {
+        response = await request;
+      } catch (error) {
+        // Dropped connections are as routine as load shedding.
+        if (attempt === MAX_ATTEMPTS) throw error;
+        continue;
+      }
       if (response.ok) return artistSearch.parse(await response.json());
       await response.body?.cancel();
       // 503 with a short Retry-After is routine load shedding, not a block.

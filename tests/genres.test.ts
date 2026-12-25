@@ -69,6 +69,7 @@ test('artist lookups retry load shedding, cache results, and report outages', as
       new Headers(options?.headers).get('user-agent') || '',
       /FindConcertsIO/
     );
+    if (calls === 2) throw new TypeError('fetch failed');
     return calls === 1
       ? new Response('busy', { status: 503 })
       : Response.json({
@@ -79,7 +80,7 @@ test('artist lookups retry load shedding, cache results, and report outages', as
     const genres = new ArtistGenres(store, flaky, 0);
     assert.deepEqual(await genres.lookup('Mock Anvil'), ['Metal']);
     assert.deepEqual(await genres.lookup('mock  anvil'), ['Metal']);
-    assert.equal(calls, 2);
+    assert.equal(calls, 3);
 
     let failures = 0;
     const offline = new ArtistGenres(
@@ -93,6 +94,8 @@ test('artist lookups retry load shedding, cache results, and report outages', as
     for (const name of ['One', 'Two', 'Three', 'Four'])
       assert.equal(await offline.lookup(name), undefined);
     assert.equal(failures, 3);
+    offline.warnings.clear();
+    assert.equal(await offline.lookup('Five'), undefined);
     assert.equal(offline.warnings.size, 1);
   } finally {
     store.close();

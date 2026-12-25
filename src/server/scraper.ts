@@ -315,7 +315,7 @@ async function fetchPage(
     throw new AppError(
       422,
       'UNTRUSTED_SOURCE',
-      'Source requests must stay on the curated HTTPS origin.'
+      `Source requests must stay on the curated HTTPS origin, not ${URL.parse(url)?.host || 'an invalid address'}.`
     );
   const request = async () => {
     await beforeRequest?.(url);
