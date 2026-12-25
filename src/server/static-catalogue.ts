@@ -7,12 +7,11 @@ import { staticCatalogueSchema, type StaticCatalogue } from '@/lib/static-api';
 export const CATALOGUE_PATH = resolve('public/catalogue.json');
 
 const DAY = 24 * 60 * 60 * 1000;
-const UNSEEN_LIMIT = 14 * DAY;
 const PAST_LIMIT = 180 * DAY;
 
 /**
- * Picks what the public site shows. A future gig that no source has listed for
- * two weeks was probably pulled, so it is left out instead of misleading people.
+ * Picks what the public site shows. A gig that was listed once stays until its
+ * date, even when its source can no longer be read or stops listing it.
  */
 export function publicCatalogue(
   events: Event[],
@@ -26,11 +25,9 @@ export function publicCatalogue(
     events: events
       .filter((event) => {
         if (event.is_private || !event.datetime) return false;
-        const past = event.datetime.slice(0, 10) < today;
-        if (past)
-          return now.getTime() - Date.parse(event.datetime) <= PAST_LIMIT;
         return (
-          now.getTime() - Date.parse(event.source.fetched_at) <= UNSEEN_LIMIT
+          event.datetime.slice(0, 10) >= today ||
+          now.getTime() - Date.parse(event.datetime) <= PAST_LIMIT
         );
       })
       .map((event) => ({ ...event, popularity: 0 })),

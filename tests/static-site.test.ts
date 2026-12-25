@@ -33,7 +33,11 @@ const catalogue = publicCatalogue(
       popularity: 9,
       source: seen(1),
     }),
-    concert({ id: 'source:stale', source: seen(15) }),
+    concert({
+      id: 'source:unseen',
+      datetime: '2027-05-01',
+      source: seen(90),
+    }),
     concert({
       id: 'source:recent-past',
       datetime: '2027-02-01',
@@ -52,10 +56,10 @@ const catalogue = publicCatalogue(
 );
 const ask = (path: string) => answerStatically(catalogue, path);
 
-test('the public catalogue drops private, unseen, and long past gigs', () => {
+test('the public catalogue keeps every listed gig but private and long past ones', () => {
   assert.deepEqual(
     catalogue.events.map((event) => event.id),
-    ['source:metal', 'source:berlin', 'source:recent-past']
+    ['source:metal', 'source:berlin', 'source:unseen', 'source:recent-past']
   );
   assert.ok(catalogue.events.every((event) => event.popularity === 0));
 });
@@ -65,7 +69,11 @@ test('the static site answers listing, city, and directory requests', () => {
     (ask(`/events/?today=2027-03-10&${query}`) as PageResult<Event>).data.map(
       (event) => event.id
     );
-  assert.deepEqual(listing(''), ['source:berlin', 'source:metal']);
+  assert.deepEqual(listing(''), [
+    'source:berlin',
+    'source:metal',
+    'source:unseen',
+  ]);
   assert.deepEqual(listing('city=Berlin'), ['source:berlin']);
   assert.deepEqual(listing('genre=Metal'), ['source:metal']);
   assert.deepEqual(listing('period=past'), ['source:recent-past']);

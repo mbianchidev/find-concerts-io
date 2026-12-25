@@ -224,6 +224,23 @@ The job needs **Settings > Actions > General > Allow GitHub Actions to create an
 approve pull requests**. Without it the job fails, but the site is already deployed.
 Merges made by a workflow's own token start no other workflow, so this cannot loop.
 
+### Gigs collected on another computer
+
+Some venue sites refuse GitHub's servers but answer a home connection. To cover
+them, collect on your own computer and commit the result:
+
+```bash
+npm run scrape -- --force
+npm run export:local
+```
+
+This writes every upcoming public gig to `data/local-gigs.json`. Each publish run
+adds the file before it collects, so its own newer results win. Repeat this to pick
+up new gigs and changes from those sites; gigs already in the file stay listed until
+their date. A change to the file alone starts no publish
+run; it is used by the next scheduled one. Sources that refuse your computer too, or
+whose `robots.txt` excludes them, stay out.
+
 ## Monthly updates
 
 Dependabot opens one pull request a month with every minor and patch update of the
