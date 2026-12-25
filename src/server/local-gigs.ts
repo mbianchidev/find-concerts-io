@@ -12,8 +12,8 @@ export function exportGigs(store: ConcertStore): {
   text: string;
 } {
   const events = store
-    .events(null)
-    .filter((event) => !event.is_private)
+    .listings(null)
+    .filter((event) => !event.is_private && isUpcoming(event))
     .map((event) => JSON.stringify({ ...event, popularity: 0 }));
   return {
     count: events.length,

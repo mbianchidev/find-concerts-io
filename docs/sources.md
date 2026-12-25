@@ -78,6 +78,20 @@ three hours apart. City names, "Club", and former names in brackets are ignored 
 names are compared. The venue's details win, and the first id is kept so saved gigs
 keep working.
 
+The stored listings are then compared once more whenever the list is read, so that
+every concert is shown once per city and day:
+
+- In one hall, a longer billing ("Mock Anvil and Friends"), a one-letter spelling
+  slip, or a band name that is only in the title also counts as the same band.
+- In two halls, the headliner or two bands must match exactly. This happens when a
+  show moved. Party and festival names alone are not enough.
+- The hall's own programme beats a calendar, a listing that is still being refreshed
+  beats an old one, and then the fuller line-up wins.
+- Two shows that one hall lists separately, such as a matinee, both stay.
+
+Nothing is deleted by this step (`src/server/duplicates.ts`). The ids of the merged
+listings are kept in `other_ids`, so saved gigs and old links still lead to the concert.
+
 A listing that says its show moved to another hall is left out; the new hall lists it.
 
 ## Adding a venue

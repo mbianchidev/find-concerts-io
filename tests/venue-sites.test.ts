@@ -314,6 +314,9 @@ test('a show that moved to another hall leaves the old one', () => {
     ['vom Mock Hall ins Example verlegt!', 'Mock Hall', true],
     ['vom Mock Hall ins Example verlegt!', 'Example⁴⁴', false],
     ['In den Example verlegt, Tickets gelten', 'Example Club', false],
+    ['HOCHVERLEGT INS EXAMPLE THEATER. Tickets gelten', 'Mock Hall', true],
+    ['HOCHVERLEGT INS EXAMPLE THEATER. Tickets gelten', 'Example', false],
+    ['Hochverlegt in größere Räume', 'Mock Hall', false],
     ['Vom 3. März auf den 9. Mai verlegt', 'Example Club', false],
   ] as const)
     assert.equal(movedAway(notice, venue), moved, `${notice} @ ${venue}`);

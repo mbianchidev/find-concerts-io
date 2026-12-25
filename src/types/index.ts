@@ -47,6 +47,8 @@ export interface Event {
   source: EventSource;
   status: 'scheduled' | 'cancelled' | 'postponed' | 'sold_out';
   popularity: number;
+  /** Ids of other listings of this concert, which were merged into it. */
+  other_ids?: string[];
   is_private?: boolean;
   import_details?: ImportDetails;
   reason?: string;

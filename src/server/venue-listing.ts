@@ -89,7 +89,8 @@ export function movedAway(notice: string, venue: string): boolean {
     /\bneuer (?:veranstaltungs)?ort:?\s+(.{3,40})/i.exec(notice) ||
     /\b(?:ins|in (?:den|die|das))\s+(.{3,40}?)\s+(?:hoch)?verlegt\b/i.exec(
       notice
-    );
+    ) ||
+    /verlegt\s+(?:ins|in (?:den|die|das))\s+(.{3,40})/i.exec(notice);
   return !!destination && !squash(destination[1]).startsWith(own);
 }
 

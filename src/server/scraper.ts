@@ -469,7 +469,7 @@ const ticketmasterRun = (city: TrackedCity) =>
   `ticketmaster-${city.toLowerCase()}`;
 
 export function sourceStatuses(store: ConcertStore): SourceStatus[] {
-  const events = store.events(null);
+  const events = store.listings(null).filter((event) => isUpcoming(event));
   const status = (
     source: Pick<SourceStatus, 'id' | 'name' | 'url' | 'city'>,
     listed: (event: Event) => boolean
