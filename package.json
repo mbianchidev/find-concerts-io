@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "scrape": "tsx scripts/scrape.ts",
     "export:catalogue": "tsx scripts/export-catalogue.ts",
+    "export:concerts": "tsx scripts/export-concerts.ts",
     "build:static": "NEXT_PUBLIC_STATIC_SITE=1 next build",
     "worker": "tsx scripts/worker.ts",
     "import:workbook": "tsx scripts/import-workbook.ts",

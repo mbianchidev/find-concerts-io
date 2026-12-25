@@ -1,0 +1,27 @@
+# One pull request a month with every minor and patch update: see "Monthly
+# updates" in docs/development.md.
+version: 2
+
+multi-ecosystem-groups:
+  monthly-updates:
+    schedule:
+      interval: monthly
+    assignees:
+      - mbianchidev
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: monthly-updates
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: monthly-updates
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

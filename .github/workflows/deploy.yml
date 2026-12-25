@@ -7,12 +7,14 @@ on:
       - 'docs/**'
       - README.md
       - LICENSE
+      - 'data/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
       - 'docs/**'
       - README.md
       - LICENSE
+      - 'data/**'
   workflow_dispatch:
 
 permissions:
