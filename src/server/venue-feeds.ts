@@ -709,20 +709,52 @@ export type ArtistLookup = (
   name: string
 ) => Promise<string[] | null | undefined>;
 
+/**
+ * "Band A & Band B" can be one act or two. Only an unknown name is split, and
+ * the billing changes only when every part is a known artist.
+ */
+async function lookupAct(
+  name: string,
+  lookup: ArtistLookup
+): Promise<{ genres: string[] | null | undefined; acts: string[] }> {
+  const genres = await lookup(name);
+  const parts = name.split(/\s+(?:&|and|with(?:\s+special\s+guests?)?)\s+/i);
+  if (genres !== null || parts.length < 2) return { genres, acts: [name] };
+  const found: (string[] | null)[] = [];
+  for (const part of parts.slice(0, 3)) {
+    const known = await lookup(part);
+    if (known === undefined) return { genres: undefined, acts: [name] };
+    found.push(known);
+  }
+  return {
+    genres: found.find((known) => known?.length) || found.find(Boolean) || null,
+    acts: parts.length <= 3 && found.every(Boolean) ? parts : [name],
+  };
+}
+
 async function listingGenres(
   listing: Listing,
   lineup: string[],
   lookup: ArtistLookup
-): Promise<{ genres: string[]; basis: Event['source']['genre_basis'] }> {
+): Promise<{
+  genres: string[];
+  basis: Event['source']['genre_basis'];
+  lineup?: string[];
+}> {
   const tagged = classifyGenres((listing.tags || []).join(', '));
   if (tagged.length) return { genres: tagged, basis: 'venue' };
   if ((listing.tags || []).some((tag) => !GENERIC_TAGS.test(tag)))
     return { genres: [], basis: 'venue' };
   if (!TRIBUTE.test(listing.title)) {
     for (const name of lineup.slice(0, 3)) {
-      const genres = await lookup(name);
+      const { genres, acts } = await lookupAct(name, lookup);
       if (genres === undefined) return { genres: [], basis: 'artist' };
-      if (genres) return { genres, basis: 'artist' };
+      if (genres)
+        return {
+          genres,
+          basis: 'artist',
+          lineup: lineup.flatMap((act) => (act === name ? acts : [act])),
+        };
     }
   }
   return {
@@ -794,8 +826,12 @@ export async function readVenueFeed(
       );
       continue;
     }
-    const lineup = billedArtists(listing.title, listing.subtitle);
-    const { genres, basis } = await listingGenres(listing, lineup, lookup);
+    const billed = billedArtists(listing.title, listing.subtitle);
+    const {
+      genres,
+      basis,
+      lineup = billed,
+    } = await listingGenres(listing, billed, lookup);
     if (!genres.length) {
       result.skipped++;
       continue;

@@ -32,37 +32,32 @@ test('discovery searches support acts, venues, genres, and restores clear filter
 }) => {
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'Find your next gig.' })
-  ).toBeVisible();
-  await expect(
-    page.getByText('Stage diving or 2stepping in the pit, you choose.', {
-      exact: true,
-    })
+    page.getByRole('heading', { name: 'Rock and metal gigs' })
   ).toBeVisible();
   await page.getByLabel('Who', { exact: true }).fill('Mock Support');
   await page.getByLabel('Where', { exact: true }).fill('Fictional Room');
-  await page.getByRole('button', { name: 'Find shows', exact: true }).click();
+  await page.getByRole('button', { name: 'Find gigs', exact: true }).click();
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Voltage', exact: true })
+    page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toBeVisible();
   await expect(
     page.getByRole('link', {
-      name: 'View Synthetic Paper Signals',
+      name: 'Synthetic Paper Signals',
       exact: true,
     })
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Rock', exact: true }).click();
   await expect(
-    page.getByRole('heading', { name: 'No shows on this list.' })
+    page.getByRole('heading', { name: 'No gigs on this list' })
   ).toBeVisible();
   await page.getByRole('button', { name: 'Metal', exact: true }).click();
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Voltage', exact: true })
+    page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toBeVisible();
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(
     page.getByRole('link', {
-      name: 'View Synthetic Paper Signals',
+      name: 'Synthetic Paper Signals',
       exact: true,
     })
   ).toBeVisible();
@@ -73,14 +68,14 @@ test('city selection persists in URLs, resets pagination, clears, and includes z
 }) => {
   await page.goto('/?page=2');
   await page.getByLabel('Where', { exact: true }).fill('Other Example City');
-  await page.getByRole('button', { name: 'Find shows', exact: true }).click();
+  await page.getByRole('button', { name: 'Find gigs', exact: true }).click();
   await expect(page).toHaveURL(/city=Other/);
   expect(new URL(page.url()).searchParams.has('page')).toBe(false);
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Stereo Test', exact: true })
+    page.getByRole('link', { name: 'Synthetic Stereo Test', exact: true })
   ).toBeVisible();
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Voltage', exact: true })
+    page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toHaveCount(0);
   await page.reload();
   await expect(page.getByLabel('Where', { exact: true })).toHaveValue(
@@ -89,7 +84,7 @@ test('city selection persists in URLs, resets pagination, clears, and includes z
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(page.getByLabel('Where', { exact: true })).toHaveValue('');
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Voltage', exact: true })
+    page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toBeVisible();
   await register(page);
   await page.goto('/venues/?city=Quiet+Example+City');
@@ -120,13 +115,12 @@ test('date shortcuts, inclusive ranges, and date/band sorting persist in discove
     page.getByRole('button', { name: 'Today', exact: true })
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Tonight', exact: true })
+    page.getByRole('link', { name: 'Synthetic Tonight', exact: true })
   ).toBeVisible();
   await expect(page.locator('.event-card')).toHaveCount(1);
   await page.getByRole('button', { name: 'Past', exact: true }).click();
-  await page.getByRole('button', { name: 'Find shows', exact: true }).click();
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Archive Show', exact: true })
+    page.getByRole('link', { name: 'Synthetic Archive Show', exact: true })
   ).toBeVisible();
   await expect(page.locator('.event-card')).toHaveCount(1);
   const response = await page.request.get('/api/v1/events/?limit=100');
@@ -140,17 +134,18 @@ test('date shortcuts, inclusive ranges, and date/band sorting persist in discove
   const to = events
     .find((event) => event.id === 'source:synthetic-punk')!
     .datetime.slice(0, 10);
+  await page.getByText('Exact dates and venue', { exact: true }).click();
   await page.getByLabel('From', { exact: true }).fill(from);
   await page.getByLabel('To', { exact: true }).fill(to);
-  await page.getByRole('button', { name: 'Find shows', exact: true }).click();
+  await page.getByRole('button', { name: 'Find gigs', exact: true }).click();
   await expect(page.locator('.event-card')).toHaveCount(2);
   await expect(page).toHaveURL(/date_from=/);
   await page.getByLabel('Sort by', { exact: true }).selectOption('band_desc');
-  await expect(page.locator('.event-card h3').first()).toHaveText(
+  await expect(page.locator('.event-card h4').first()).toHaveText(
     'Synthetic Voltage'
   );
   await page.getByLabel('Sort by', { exact: true }).selectOption('date_desc');
-  await expect(page.locator('.event-card h3').first()).toHaveText(
+  await expect(page.locator('.event-card h4').first()).toHaveText(
     'Synthetic Paper Signals'
   );
   await page.reload();
@@ -168,13 +163,13 @@ test('date shortcuts, inclusive ranges, and date/band sorting persist in discove
   );
   await page.goto('/venues/?period=past');
   await expect(
-    page.getByText('1 matching show collected', { exact: true })
+    page.getByText('1 matching gig collected', { exact: true })
   ).toBeVisible();
   await page.getByRole('link', { name: 'See the lineup', exact: true }).click();
   await expect(page).toHaveURL(/period=past/);
   await expect(page).toHaveURL(/venue=/);
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Archive Show', exact: true })
+    page.getByRole('link', { name: 'Synthetic Archive Show', exact: true })
   ).toBeVisible();
 });
 
@@ -185,8 +180,8 @@ test('advanced venue choices show counts for the applied filters and exclude emp
   await expect(page.getByLabel('Where', { exact: true })).toBeEnabled();
   await page.getByLabel('Where', { exact: true }).fill('Example City');
   await page.getByLabel('Who', { exact: true }).fill('Mock Support');
-  await page.getByRole('button', { name: 'Find shows', exact: true }).click();
-  await page.getByText('Advanced filters', { exact: true }).click();
+  await page.getByRole('button', { name: 'Find gigs', exact: true }).click();
+  await page.getByText('Exact dates and venue', { exact: true }).click();
   const venue = page.getByLabel('Venue', { exact: true });
   await expect(venue).toBeEnabled();
   await expect(venue.locator('option')).toHaveText([
@@ -194,7 +189,7 @@ test('advanced venue choices show counts for the applied filters and exclude emp
     'Fictional Room / Example City (1)',
   ]);
   await venue.selectOption({ label: 'Fictional Room / Example City (1)' });
-  await page.getByRole('button', { name: 'Find shows', exact: true }).click();
+  await page.getByRole('button', { name: 'Find gigs', exact: true }).click();
   await expect(page).toHaveURL(/venue=/);
   await expect(page.locator('.event-card')).toHaveCount(1);
   await page.reload();
@@ -265,7 +260,7 @@ test('dark mode is the default even on light systems, persists, and synchronizes
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
     'content',
-    '#f5f6f2'
+    '#ffffff'
   );
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -504,13 +499,13 @@ test('saved concert statuses persist, filter the list, and recover from a reject
     .getByLabel('Filter by status', { exact: true })
     .selectOption('going');
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Voltage', exact: true })
+    page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toHaveCount(0);
   await page
     .getByLabel('Filter by status', { exact: true })
     .selectOption('not_going');
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Voltage', exact: true })
+    page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toBeVisible();
   expect(
     (
@@ -531,7 +526,7 @@ test('saved concert statuses persist, filter the list, and recover from a reject
     page.getByLabel('Filter by status', { exact: true })
   ).toBeFocused();
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Voltage', exact: true })
+    page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toHaveCount(0);
   await page
     .getByLabel('Filter by status', { exact: true })
@@ -544,14 +539,14 @@ test('saved concert statuses persist, filter the list, and recover from a reject
 test('guest archives filter all legacy saves before pagination and keep the last status when storage fails', async ({
   page,
 }) => {
-  const events = Array.from({ length: 45 }, (_, index) =>
+  const events = Array.from({ length: 65 }, (_, index) =>
     concert({
       id: `synthetic-guest-${index}`,
       title: `Synthetic Guest Show ${index}`,
       datetime:
         index < 30
           ? '2099-04-03'
-          : `2000-04-${String(index - 29).padStart(2, '0')}`,
+          : `2000-0${index < 60 ? 4 : 5}-${String(((index - 30) % 30) + 1).padStart(2, '0')}`,
     })
   );
   await page.route(/\/api\/v1\/events\/\?/, (route) => {
@@ -577,7 +572,7 @@ test('guest archives filter all legacy saves before pagination and keep the last
   });
   await page.goto('/saved/');
   await expect(
-    page.getByRole('heading', { name: 'No shows on this list.', exact: true })
+    page.getByRole('heading', { name: 'No gigs on this list', exact: true })
   ).toBeVisible();
   await page.evaluate(
     (items) =>
@@ -590,24 +585,22 @@ test('guest archives filter all legacy saves before pagination and keep the last
   );
   await page.reload();
   await expect(
-    page.getByRole('status').filter({ hasText: '45 saved concerts' })
+    page.getByRole('status').filter({ hasText: '65 saved concerts' })
   ).toBeVisible();
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: '15 past concerts' })
+    page.getByRole('status').filter({ hasText: '35 past concerts' })
   ).toBeVisible();
-  await expect(page.locator('article.event-card')).toHaveCount(12);
-  await expect(
-    page.locator('.event-card').first().locator('.date-ticket')
-  ).toContainText('2000');
+  await expect(page.locator('article.event-card')).toHaveCount(30);
+  await expect(page.locator('.day-heading').first()).toContainText('2000');
   await expect(
     page.getByRole('link', {
-      name: 'View Synthetic Guest Show 30',
+      name: 'Synthetic Guest Show 30',
       exact: true,
     })
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.locator('article.event-card')).toHaveCount(3);
+  await expect(page.locator('article.event-card')).toHaveCount(5);
   const status = page.getByLabel('Your status for Synthetic Guest Show 30', {
     exact: true,
   });
@@ -645,7 +638,7 @@ test('guest archives filter all legacy saves before pagination and keep the last
   await page.evaluate(() => localStorage.removeItem('find-concerts-saved'));
   await page.reload();
   await expect(
-    page.getByRole('heading', { name: 'No shows on this list.', exact: true })
+    page.getByRole('heading', { name: 'No gigs on this list', exact: true })
   ).toBeVisible();
 });
 
@@ -680,12 +673,12 @@ test('account follows and saves survive reload and drive recommendations and cal
   await page.getByRole('button', { name: 'For you', exact: true }).click();
   await expect(
     page.getByRole('link', {
-      name: 'View Synthetic Voltage / Second Night',
+      name: 'Synthetic Voltage / Second Night',
       exact: true,
     })
   ).toBeVisible();
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Voltage', exact: true })
+    page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toHaveCount(0);
   const calendar = await page.request.get(
     '/api/v1/events/source%3Asynthetic-metal/calendar/'
@@ -702,7 +695,7 @@ test('account follows and saves survive reload and drive recommendations and cal
   ).toBeVisible();
   await page.goto('/saved/');
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Voltage', exact: true })
+    page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Synthetic Voltage', exact: true }).last()
@@ -752,7 +745,7 @@ test('synthetic XLSX imports stay private, persist, and never leak to public pag
     })
   ).toBeVisible();
   await page.reload();
-  await page.getByRole('link', { name: `View ${title}`, exact: true }).click();
+  await page.getByRole('link', { name: title, exact: true }).click();
   await expect(page).toHaveURL(/\/events\//);
   await expect(
     page.getByRole('heading', { name: title, level: 1, exact: true })
@@ -773,7 +766,7 @@ test('synthetic XLSX imports stay private, persist, and never leak to public pag
   await page.goto('/saved/');
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await expect(
-    page.getByRole('link', { name: `View ${title}`, exact: true })
+    page.getByRole('link', { name: title, exact: true })
   ).toBeVisible();
   const attendance = page.getByLabel(`Your status for ${title}`, {
     exact: true,
@@ -804,7 +797,7 @@ test('synthetic XLSX imports stay private, persist, and never leak to public pag
     .getByRole('button', { name: 'Log out', exact: true })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Your account.' })
+    page.getByRole('heading', { name: 'Your account' })
   ).toBeVisible();
   await page.goBack();
   await expect(
@@ -816,7 +809,7 @@ test('synthetic XLSX imports stay private, persist, and never leak to public pag
     await register(stranger);
     await stranger.goto(privateUrl);
     await expect(
-      stranger.getByRole('heading', { name: 'This show is not here' })
+      stranger.getByRole('heading', { name: 'This gig is not here' })
     ).toBeVisible();
     const own = await stranger.request.get('/api/v1/me/events/');
     expect((await own.json()).data).toEqual([]);
@@ -825,7 +818,7 @@ test('synthetic XLSX imports stay private, persist, and never leak to public pag
       .getByRole('button', { name: 'Archive', exact: true })
       .click();
     await expect(
-      stranger.getByRole('link', { name: `View ${title}`, exact: true })
+      stranger.getByRole('link', { name: title, exact: true })
     ).toHaveCount(0);
   } finally {
     await strangerContext.close();
@@ -838,7 +831,7 @@ test('mobile layout, keyboard navigation, and accessibility remain usable', asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(
-    page.getByRole('link', { name: 'View Synthetic Voltage', exact: true })
+    page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(

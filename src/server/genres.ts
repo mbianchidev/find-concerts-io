@@ -22,7 +22,7 @@ export function classifyGenres(text: string): string[] {
   const matches: [string, RegExp][] = [
     [
       'Metal',
-      /\b(?:metal|metalcore|deathcore|thrash|djent|doom|sludge|blackened|grindcore|deathjazz|nwobhm)\b/i,
+      /\b(?:metal|metalfest|metalcore|deathcore|thrash|djent|doom|sludge|blackened|grindcore|deathjazz|nwobhm)\b/i,
     ],
     [
       'Hardcore punk',

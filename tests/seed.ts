@@ -21,7 +21,11 @@ try {
     date.setUTCDate(date.getUTCDate() + offset);
     return `${date.toISOString().slice(0, 10)}T19:00:00+00:00`;
   };
-  store.upsertPublic([
+  const source = {
+    ...concert().source,
+    fetched_at: new Date().toISOString(),
+  };
+  const listings = [
     concert({
       id: 'source:synthetic-today',
       title: 'Synthetic Tonight',
@@ -73,7 +77,14 @@ try {
       genres: ['Metal'],
       datetime: future(60),
     }),
-  ]);
+  ];
+  store.upsertPublic(
+    listings.map((event) => ({
+      ...event,
+      source,
+      url: `https://example.com/${event.id.split(':')[1]}`,
+    }))
+  );
   const quiet = {
     ...concert().venue,
     name: 'Quiet Fictional Hall',

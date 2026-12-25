@@ -54,6 +54,21 @@ dynamic; a client access boundary also hides stale private content after logout.
 Account deletion cascades to its records, saves, sessions, subscriptions,
 imports, and notifications. The app does not encrypt the database at rest.
 
+## Hosted and static builds
+
+`pageExtensions` in `next.config.js` selects the files of each build. `*.server.*`
+routes (API, accounts, imports) exist only in the hosted app, `*.static.*` only in
+the static export, and everything else is shared. `NEXT_PUBLIC_STATIC_SITE=1`
+switches the build.
+
+`npm run export:catalogue` writes the public gigs, venues, and source status to
+`public/catalogue.json`, and 720 px copies of listing pictures to
+`public/images/gigs/`, so visitors never contact venue websites. It drops upcoming
+gigs that no source has listed for 14 days and past gigs older than 180 days, and
+fails when nothing upcoming is left. In the browser, `src/lib/static-api.ts`
+answers the same read endpoints from that file with the filters in
+`src/lib/catalogue.ts`, which the API uses too.
+
 ## Discovery
 
 Filtering searches concert titles, support acts, venues, cities, countries,
@@ -77,6 +92,10 @@ or past events. Similar shows use the selected concert as their seed.
 Trending ranks actual account saves in the chosen area; absent popularity does
 not become an invented count. Tours group multiple collected dates by artist
 without claiming an official tour name.
+
+The home page has one poster per tracked city (`src/lib/cities.ts`). Each city owns
+one paper colour, set through `data-stock`; it marks that city's posters, tags, and
+gig pages and nothing else. Listings are grouped by day.
 
 Dark mode is the default regardless of system appearance. Semantic CSS tokens
 cover discovery, directories, details, imports, and account settings in both
@@ -146,6 +165,7 @@ prevent rebinding. Next applies the host allowlist to the initial URL, not redir
 destinations. Private imports never trigger photo-page collection.
 Photo-page requests share the collection's robots policies, delays, and
 blocked-origin state.
+Reaching the 80-page photo limit is logged, not treated as a source failure.
 The run adds at most 80 photo content-page lookups, deduplicates URLs, and caches
 successful images for seven days or empty metadata for one day. Lookup failures
 are surfaced as collection warnings without erasing concerts or existing photos;

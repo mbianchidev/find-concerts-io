@@ -113,6 +113,48 @@ test('Alcatraz keeps live rock and metal, drops club nights, and reports odd rec
   assert.equal(event.source.genre_basis, 'artist');
 });
 
+test('unknown joint names are split into known co-headliners, never real band names', async () => {
+  const lookups: Record<string, string[]> = {
+    ...known,
+    'mock & the anvils': ['Rock'],
+  };
+  const titles = [
+    'Mock Anvil & Fictional Static',
+    'Mock & The Anvils',
+    'Mock Anvil & Nobody Known',
+    'Velvet Crooner & Nobody Known',
+  ];
+  const result = await read(
+    'alcatraz-milan',
+    [
+      JSON.stringify(
+        titles.map((title, index) => ({
+          link: `https://alcatrazmilano.it/eventi/${index}/`,
+          title: { rendered: title },
+          content: { rendered: '' },
+          class_list: ['event_category-live'],
+          acf: {
+            date: '20270325',
+            starts_at: '21:00:00',
+            sold_out: false,
+            canceled: false,
+          },
+          yoast_head_json: [],
+        }))
+      ),
+    ],
+    async (name) => lookups[name.toLowerCase()] ?? null
+  );
+  assert.deepEqual(
+    result.events.map((event) => [event.lineup, event.genres]),
+    [
+      [['Mock Anvil', 'Fictional Static'], ['Metal']],
+      [['Mock & The Anvils'], ['Rock']],
+      [['Mock Anvil & Nobody Known'], ['Metal']],
+    ]
+  );
+});
+
 test('venue genre tags decide before any artist lookup', async () => {
   const item = (slug: string, tags: string[]) => ({
     link: `https://www.santeria.milano.it/evento/${slug}/`,
