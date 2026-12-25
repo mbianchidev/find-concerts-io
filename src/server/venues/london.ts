@@ -76,6 +76,7 @@ export const LONDON_FEEDS: VenueFeed[] = [
     name: 'New Cross Inn',
     url: 'https://www.newcrossinn.com/gigs/',
     city: 'London',
+    houseGenres: ['Punk', 'Metal'],
     pages: ['https://www.newcrossinn.com/gigs/'],
     read: cards({
       item: 'li.col-span-1',
@@ -89,6 +90,7 @@ export const LONDON_FEEDS: VenueFeed[] = [
     name: 'Cart & Horses',
     url: 'https://www.cartandhorses.london/news-offers-events/',
     city: 'London',
+    houseGenres: ['Metal', 'Rock'],
     pages: ['https://www.cartandhorses.london/news-offers-events/'],
     read: cards({
       item: 'article.calendar-list',

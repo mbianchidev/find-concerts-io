@@ -152,6 +152,7 @@ export const cards =
                 (!rules.keep || matches(rules.keep)) &&
                 !(rules.drop && matches(rules.drop)),
               status: statusFrom(visible.text()),
+              notice: visible.text().replace(/\s+/g, ' '),
             },
           ];
         });

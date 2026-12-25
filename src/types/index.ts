@@ -17,7 +17,7 @@ export interface EventSource {
   name: string;
   url: string;
   fetched_at: string;
-  genre_basis?: 'description' | 'calendar' | 'venue' | 'artist';
+  genre_basis?: 'description' | 'calendar' | 'venue' | 'artist' | 'house';
 }
 
 export interface ImportDetails {

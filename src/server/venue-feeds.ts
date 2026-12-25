@@ -19,6 +19,7 @@ import {
   text,
   twentyFourHour,
   localDateTime,
+  movedAway,
   weekdayDate,
   type FeedPage,
   type Listing,
@@ -649,7 +650,8 @@ const actsToCheck = (listing: Listing, lineup: string[]) =>
 async function listingGenres(
   listing: Listing,
   lineup: string[],
-  lookup: ArtistLookup
+  lookup: ArtistLookup,
+  houseGenres: string[] = []
 ): Promise<{
   genres: string[];
   basis: Event['source']['genre_basis'];
@@ -667,12 +669,12 @@ async function listingGenres(
         lineup: lineup.flatMap((act) => (act === name ? acts : [act])),
       };
   }
-  return {
-    genres: classifyGenres(
-      `${listing.title} ${listing.subtitle || ''} ${listing.description || ''}`
-    ),
-    basis: 'description',
-  };
+  const described = classifyGenres(
+    `${listing.title} ${listing.subtitle || ''} ${listing.description || ''}`
+  );
+  return described.length || !houseGenres.length
+    ? { genres: described, basis: 'description' }
+    : { genres: houseGenres, basis: 'house' };
 }
 
 export async function readVenueFeed(
@@ -721,7 +723,8 @@ export async function readVenueFeed(
     if (
       listing.concert === false ||
       (listing.date && listing.date < today) ||
-      NOT_A_GIG.test(listing.title)
+      NOT_A_GIG.test(listing.title) ||
+      movedAway(listing.notice || '', listing.venue?.name || source.venue.name)
     ) {
       result.skipped++;
       continue;
@@ -755,7 +758,7 @@ export async function readVenueFeed(
       genres,
       basis,
       lineup = billed,
-    } = await listingGenres(listing, billed, lookup);
+    } = await listingGenres(listing, billed, lookup, source.houseGenres);
     if (!genres.length) {
       result.skipped++;
       continue;

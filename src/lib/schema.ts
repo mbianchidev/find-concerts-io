@@ -100,7 +100,7 @@ export const eventSchema: z.ZodType<Event> = z.object({
     url: link,
     fetched_at: z.string().max(80),
     genre_basis: z
-      .enum(['description', 'calendar', 'venue', 'artist'])
+      .enum(['description', 'calendar', 'venue', 'artist', 'house'])
       .optional(),
   }),
   status: z.enum(['scheduled', 'cancelled', 'postponed', 'sold_out']),

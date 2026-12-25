@@ -15,6 +15,7 @@ import {
   VENUE_FEEDS,
   type ArtistLookup,
 } from '../src/server/venue-feeds';
+import { movedAway } from '../src/server/venue-listing';
 
 const now = new Date('2026-12-25T12:00:00Z');
 const known: Record<string, string[]> = {
@@ -291,6 +292,59 @@ test('one gig is recognised under the different names of its hall', async () => 
   assert.ok(sameGig(event, listed('Metropol Berlin')));
   assert.ok(sameGig(event, listed('Metropol (ex Example)')));
   assert.ok(!sameGig(event, listed('Example Hall')));
+});
+
+test('a show that moved to another hall leaves the old one', () => {
+  for (const [notice, venue, moved] of [
+    ['Verlegt / Relocated 23 Feb', 'Example Theater', true],
+    ['Neuer Ort: Mock Hall statt Example Club.', 'Example Club', true],
+    ['Neuer Ort: Mock Hall statt Example Club.', 'Mock Hall', false],
+    ['vom Mock Hall ins Example verlegt!', 'Mock Hall', true],
+    ['vom Mock Hall ins Example verlegt!', 'Example⁴⁴', false],
+    ['In den Example verlegt, Tickets gelten', 'Example Club', false],
+    ['Vom 3. März auf den 9. Mai verlegt', 'Example Club', false],
+  ] as const)
+    assert.equal(movedAway(notice, venue), moved, `${notice} @ ${venue}`);
+});
+
+test('a specialist club keeps acts that nobody has tagged', async () => {
+  const gig = (title: string) =>
+    `<li class="col-span-1"><p class="nci-event-name">${title}</p><dd>30 Jan 2027 @ 18:00</dd></li>`;
+  const { events } = await read(
+    'new-cross-inn-london',
+    gig('Paper Saints') + gig('Velvet Crooner') + gig('January Quiz')
+  );
+  assert.deepEqual(
+    events.map(({ title, source }) => [title, source.genre_basis]),
+    [['Paper Saints', 'house']]
+  );
+});
+
+test('one source listing a gig twice yields one gig, a matinee stays', async () => {
+  const [first] = (
+    await read(
+      'biko-milan',
+      '<table><tr><td class="titolo-1">20 gennaio 2027</td></tr><tr><td class="titolo-5">Mock Anvil</td></tr></table>'
+    )
+  ).events;
+  const show = {
+    ...first,
+    id: 'source:a',
+    date_only: false,
+    datetime: '2027-01-20T20:00:00+01:00',
+  };
+  const again = { ...show, id: 'source:b', url: `${show.url}-2` };
+  assert.ok(sameGig(show, again));
+  assert.ok(
+    !sameGig(show, { ...again, datetime: '2027-01-20T18:00:00+01:00' })
+  );
+  const listed = (name: string): Event => ({
+    ...show,
+    lineup: [],
+    venue: { ...show.venue, city: 'Utrecht', name },
+    source: { ...show.source, id: 'metalagenda-utrecht' },
+  });
+  assert.ok(sameGig(listed('Tivoli Vredenburg'), listed('de Helling')));
 });
 
 test('genres stated for a band in one city identify it in the next', async () => {

@@ -21,6 +21,8 @@ export interface Listing {
   tags?: string[];
   description?: string;
   status?: Event['status'];
+  /** Everything the entry says, to notice shows that moved to another hall. */
+  notice?: string;
   /** False when the venue files the entry under club nights, talks, and so on. */
   concert?: boolean;
   /** Acts the venue lists one by one, next to the title. */
@@ -46,6 +48,8 @@ export interface VenueFeed {
   pages: string[];
   read: ListingParser;
   delayMs?: number;
+  /** What a specialist club books, for acts that no other rule can place. */
+  houseGenres?: string[];
   /** Lists other halls; it is not a venue itself. */
   calendar?: boolean;
 }
@@ -69,6 +73,24 @@ export function statusFrom(value: string): Event['status'] | undefined {
     return 'postponed';
   if (/sold[\s_-]?out|ausverkauft|uitverkocht/i.test(value)) return 'sold_out';
   return undefined;
+}
+
+/**
+ * True when an entry says that the show now takes place in another hall. Plain
+ * "verlegt" can also mean a new date, so a destination or a clear label counts.
+ */
+export function movedAway(notice: string, venue: string): boolean {
+  if (/\brelocated\b/i.test(notice)) return true;
+  const squash = (value: string) =>
+    value.toLowerCase().replace(/[^\p{L}]/gu, '');
+  const [first] = venue.split(' ').filter((word) => squash(word).length > 3);
+  const own = squash(first || venue);
+  const destination =
+    /\bneuer (?:veranstaltungs)?ort:?\s+(.{3,40})/i.exec(notice) ||
+    /\b(?:ins|in (?:den|die|das))\s+(.{3,40}?)\s+(?:hoch)?verlegt\b/i.exec(
+      notice
+    );
+  return !!destination && !squash(destination[1]).startsWith(own);
 }
 
 export function twentyFourHour(value: string): string | undefined {

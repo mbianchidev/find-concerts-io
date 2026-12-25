@@ -58,6 +58,8 @@ Most venues host every kind of music, so each listing needs a genre first:
 3. Bands tour, so an act that MusicBrainz does not know takes the genres that a venue
    or calendar gave the same name in any other city.
 4. If no artist is known, genre words in the listing itself decide.
+5. Clubs that book almost only this music (`houseGenres`: New Cross Inn and Cart &
+   Horses) keep the acts that are still undecided.
 
 Everything else is left out. This misses small bands without tags, and a wrong
 community tag can let a gig through. Each gig records which rule was used in
@@ -75,6 +77,8 @@ gig when the date, city, venue, and a headliner match and start times are at mos
 three hours apart. City names, "Club", and former names in brackets are ignored when hall
 names are compared. The venue's details win, and the first id is kept so saved gigs
 keep working.
+
+A listing that says its show moved to another hall is left out; the new hall lists it.
 
 ## Adding a venue
 

@@ -12,6 +12,8 @@ const GENRE_BASIS = {
   description: "Genres come from the venue's event description.",
   calendar: "Genres follow the source calendar's own categories.",
   venue: "Genres come from the venue's own tags.",
+  house:
+    'Genres are what this club usually books; this act could not be checked.',
   artist: 'Genres come from MusicBrainz community tags for the billed artists.',
 };
 
