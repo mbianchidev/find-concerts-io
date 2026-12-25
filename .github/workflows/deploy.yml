@@ -5,13 +5,13 @@ on:
     branches: [main]
     paths-ignore:
       - 'docs/**'
-      - README.md
+      - '**/*.md'
       - LICENSE
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
       - 'docs/**'
-      - README.md
+      - '**/*.md'
       - LICENSE
   workflow_dispatch:
 
