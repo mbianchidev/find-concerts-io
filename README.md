@@ -26,7 +26,7 @@ Compatible older releases remain supported: Node.js 20.19+, 22.13+, and 24+ (see
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/mbianchidev/find-concerts-io.git
+git clone --branch static-demo https://github.com/synctune-music/find-concerts-io.git
 cd find-concerts-io
 ```
 
@@ -74,45 +74,17 @@ The application uses mock data based on the Bandsintown API schema defined in `b
 
 ## Deployment
 
-This application is configured for deployment on GitHub Pages with static export. 
+This branch is the static demo at [find-concerts.synctune.it](https://find-concerts.synctune.it/). It uses sample data. The current app is on `main` and needs a Node server, so it can't run on GitHub Pages.
 
-### Automated Deployment
+Pushes to `static-demo` build and deploy the demo, except changes limited to `README.md`, `LICENSE`, and `.github/copilot-instructions.md`.
 
-The project includes a GitHub Actions workflow that automatically deploys to GitHub Pages:
-
-- **Automatic**: Deploys on pushes to `main`, except changes limited to `README.md`, `LICENSE`, and `.github/copilot-instructions.md`
-- **Manual**: Select `main` in the Actions tab to deploy, or another branch to validate the build without deploying
-- **URL**: `https://mbianchidev.github.io/find-concerts-io/`
-
-The exclusions are exact paths, not all Markdown files. Source, dependency, configuration, workflow, and mixed documentation/code changes still deploy. Production deployments remain serialized and are never canceled by newer runs.
-
-### Setup Instructions
-
-To enable GitHub Pages deployment for your fork:
-
-1. Go to your repository Settings → Pages
-2. Under "Build and deployment", select:
-   - **Source**: GitHub Actions
-3. Push to the `main` branch or manually trigger the workflow
-
-The workflow will:
-- Install dependencies
-- Build the Next.js application with the correct base path
-- Create a `.nojekyll` file to prevent Jekyll processing
-- Deploy to GitHub Pages
-
-### Local Production Build
-
-To build and test the production version locally:
+To build it locally:
 
 ```bash
-# Build with GitHub Pages base path
-NEXT_PUBLIC_BASE_PATH=/find-concerts-io npm run build
-
-# The static files will be in the 'out' directory
+npm run build
 ```
 
-For deployment to a custom domain, remove the `NEXT_PUBLIC_BASE_PATH` environment variable from the workflow.
+The static files are written to `out`.
 
 ## License
 
