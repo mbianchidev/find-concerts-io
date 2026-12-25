@@ -1,0 +1,78 @@
+name: Collect gigs and publish
+
+on:
+  schedule:
+    - cron: '17 4,16 * * *'
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - README.md
+      - LICENSE
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HUSKY: '0'
+      NEXT_TELEMETRY_DISABLED: '1'
+      APP_ORIGIN: https://find-concerts.synctune.it
+      DATABASE_PATH: .data/concerts.sqlite
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Restore earlier gigs, artist genres, and pictures
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .data
+          key: catalogue-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: catalogue-
+      - name: Collect gigs
+        env:
+          TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
+        run: |
+          # One broken venue site must not hold back the other sources. The
+          # export below still fails when no upcoming gigs are left.
+          npm run scrape || echo "::warning::Some sources failed. Their earlier gigs were kept; see the log and /sources."
+      - name: Export the public catalogue
+        run: npm run export:catalogue
+      - name: Save gigs, artist genres, and pictures
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .data
+          key: catalogue-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Build the public site
+        run: npm run build:static && touch out/.nojekyll
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: out
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

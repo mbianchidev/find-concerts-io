@@ -51,6 +51,16 @@ jobs:
         run: |
           workers=$(node -p "Math.min(2, require('node:os').availableParallelism())")
           npm run test:e2e -- --workers="$workers"
+      - name: Build the public site from synthetic gigs
+        env:
+          APP_ORIGIN: https://find-concerts.example
+          DATABASE_PATH: .data/e2e.sqlite
+        run: |
+          npm run export:catalogue
+          npm run build:static
+          grep -q 'Synthetic Voltage' out/events/source:synthetic-metal/index.html
+          grep -q 'source%3Asynthetic-metal' out/sitemap.xml
+          test ! -e out/account
       - name: Build production container without cached layers
         run: docker build --no-cache --tag find-concerts-io:ci .
       - name: Smoke-test production web and worker
