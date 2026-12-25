@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as pause } from 'node:timers/promises';
-import { load } from 'cheerio';
+import { load } from './html';
 import robotsParser from 'robots-parser';
 import { z } from 'zod';
 import type { Event, SourceStatus, Venue } from '@/types';

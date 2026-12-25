@@ -80,10 +80,10 @@ Image optimization allows up to three redirects so existing Squarespace URLs
 can reach their CDN. Private IPs stay blocked at every hop. This fixes rendering
 without re-scraping or rewriting saved concert records.
 
-Cheerio's `encoding-sniffer` dependency is overridden to the compatible 1.x API,
-which uses `@exodus/bytes` instead of deprecated `whatwg-encoding`. UTF-8,
-Windows-1252, and stream-decoding regressions cover the override. Revisit it when
-Cheerio adopts the updated dependency itself.
+`src/server/html.ts` parses venue pages with `parse5` and `css-select`, behind the
+few jQuery-style calls the scrapers use. It replaces Cheerio 1.2, whose pinned
+parser versions have known denial-of-service advisories and which breaks when they
+are overridden with the patched releases.
 
 Schema version 3 adds a public venue catalogue and backfills only public events.
 It preserves accounts, sessions, follows, and private imports. Stop both services

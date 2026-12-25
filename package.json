@@ -38,9 +38,13 @@
     "@fontsource/dm-sans": "^5.3.0",
     "@sentry/node": "^11.11.0",
     "@tanstack/react-query": "^5.107.1",
-    "cheerio": "^1.2.0",
+    "css-select": "^7.0.0",
+    "domhandler": "^6.0.1",
+    "domutils": "^4.1.2",
     "next": "^16.4.3",
     "nodemailer": "^10.4.0",
+    "parse5": "^8.1.1",
+    "parse5-htmlparser2-tree-adapter": "^8.0.2",
     "pino": "^10.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -70,9 +74,6 @@
     "write-excel-file": "^4.1.1"
   },
   "overrides": {
-    "cheerio": {
-      "encoding-sniffer": "^1.0.2"
-    },
     "@typescript-eslint/typescript-estree": {
       "minimatch": "^11.0.5"
     }
