@@ -17,32 +17,24 @@ export default function ArtistCard({ artist }: { artist: Artist }) {
   );
   return (
     <article className="entity-card">
-      <div className="entity-monogram" aria-hidden="true">
-        {artist.name
-          .split(/\s+/)
-          .slice(0, 2)
-          .map((part) => part[0])
-          .join('')}
-      </div>
-      <div className="entity-content">
-        <div className="event-tags">
-          {artist.genres.map((genre) => (
-            <span className="genre-tag" key={genre}>
-              {genre}
-            </span>
-          ))}
-        </div>
-        <h2>{artist.name}</h2>
-        <p>
-          {artist.upcoming_event_count} listed{' '}
-          {artist.upcoming_event_count === 1 ? 'show' : 'shows'}
-        </p>
+      <h2>{artist.name}</h2>
+      <p className="event-tags">
+        {artist.genres.map((genre) => (
+          <span className="genre-tag" key={genre}>
+            {genre}
+          </span>
+        ))}
+      </p>
+      <p>
         <Link href={`/?${query}#shows`} className="show-link">
-          Find shows <Icon name="arrow" />
+          {artist.upcoming_event_count}{' '}
+          {artist.upcoming_event_count === 1 ? 'gig' : 'gigs'}
+          <span className="sr-only"> by {artist.name}</span>{' '}
+          <Icon name="arrow" />
         </Link>
-      </div>
+      </p>
       <button
-        className={`button ${followed ? 'button-soft' : 'button-outline'}`}
+        className="button button-outline"
         disabled={!ready || pending}
         aria-pressed={followed}
         aria-label={`${followed ? 'Unfollow' : 'Follow'} ${artist.name}`}

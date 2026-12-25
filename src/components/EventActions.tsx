@@ -4,8 +4,9 @@ import Link from 'next/link';
 import type { Event } from '@/types';
 import { artistKey } from '@/lib/concerts';
 import { apiUrl, useApiPage } from '@/lib/api';
-import { googleCalendarUrl } from '@/lib/calendar';
+import { calendarFile, googleCalendarUrl } from '@/lib/calendar';
 import { eventSchema } from '@/lib/schema';
+import { STATIC_SITE } from '@/lib/site';
 import { useApp } from './AppProvider';
 import EventList from './EventList';
 import Icon from './Icon';
@@ -37,6 +38,17 @@ export function PrivateContent({
   return children;
 }
 
+function downloadCalendar(event: Event) {
+  const url = URL.createObjectURL(
+    new Blob([calendarFile(event)], { type: 'text/calendar;charset=utf-8' })
+  );
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'concert.ics';
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export function EventActions({ event }: { event: Event }) {
   const { saves, toggleSaved, ready, pending } = useApp();
   const saved = saves.some(
@@ -52,7 +64,7 @@ export function EventActions({ event }: { event: Event }) {
           onClick={() => void toggleSaved('event', event.id)}
         >
           <Icon name={saved ? 'check' : 'bookmark'} />
-          {saved ? 'Show saved' : 'Save this show'}
+          {saved ? 'Saved' : 'Save this gig'}
         </button>
         {event.url && (
           <a
@@ -61,7 +73,7 @@ export function EventActions({ event }: { event: Event }) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            Original listing & tickets
+            Tickets and listing
             <Icon name="external" />
           </a>
         )}
@@ -73,13 +85,23 @@ export function EventActions({ event }: { event: Event }) {
       )}
       {event.datetime && (
         <div className="detail-actions">
-          <a
-            className="button button-outline"
-            href={apiUrl(`/events/${encodeURIComponent(event.id)}/calendar`)}
-          >
-            <Icon name="calendar" />
-            Download .ics
-          </a>
+          {STATIC_SITE ? (
+            <button
+              className="button button-outline"
+              onClick={() => downloadCalendar(event)}
+            >
+              <Icon name="calendar" />
+              Download .ics
+            </button>
+          ) : (
+            <a
+              className="button button-outline"
+              href={apiUrl(`/events/${encodeURIComponent(event.id)}/calendar`)}
+            >
+              <Icon name="calendar" />
+              Download .ics
+            </a>
+          )}
           <a
             className="button button-outline"
             href={googleCalendarUrl(event)}
@@ -91,12 +113,14 @@ export function EventActions({ event }: { event: Event }) {
           </a>
         </div>
       )}
-      <p className="muted-note">
-        Calendar exports contain the concert, date, and location, never your
-        private attendance plans or notes.
-      </p>
+      {event.is_private && (
+        <p className="muted-note">
+          Calendar exports contain the concert, date, and location, never your
+          private attendance plans or notes.
+        </p>
+      )}
       {!event.is_private && (
-        <div className="detail-actions">
+        <div className="detail-acts">
           {event.lineup.map((name) => {
             const id = artistKey(name);
             const followed = saves.some(
@@ -124,23 +148,23 @@ export function EventActions({ event }: { event: Event }) {
 export function SimilarEvents({ id }: { id: string }) {
   const { user } = useApp();
   const results = useApiPage(
-    `/events/${encodeURIComponent(id)}/similar?limit=3`,
+    `/events/${encodeURIComponent(id)}/similar?limit=5`,
     eventSchema,
     user?.id || 'public'
   );
   return (
     <section className="listing-section" aria-labelledby="similar-shows">
       <div className="section-heading">
-        <h2 id="similar-shows">While you are here.</h2>
+        <h2 id="similar-shows">More gigs like this</h2>
         <Link className="show-link" href="/">
-          All shows <Icon name="arrow" />
+          All gigs <Icon name="arrow" />
         </Link>
       </div>
       <ErrorState error={results.error} retry={() => void results.refetch()} />
       <EventList
         events={results.data?.data || []}
         loading={results.isPending}
-        emptyMessage="No other upcoming shows match this concert's artists or genres yet."
+        emptyMessage="No other upcoming gigs share these bands or genres yet."
       />
     </section>
   );

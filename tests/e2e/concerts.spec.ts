@@ -737,7 +737,7 @@ test('synthetic XLSX imports stay private, persist, and never leak to public pag
   });
   await page.getByRole('button', { name: 'Inspect workbook' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Check the mapping.' })
+    page.getByRole('heading', { name: 'Check the mapping' })
   ).toBeVisible();
   await page.getByRole('button', { name: 'Import selected sheets' }).click();
   await expect(
@@ -816,7 +816,7 @@ test('synthetic XLSX imports stay private, persist, and never leak to public pag
     await register(stranger);
     await stranger.goto(privateUrl);
     await expect(
-      stranger.getByRole('heading', { name: 'This show is not here.' })
+      stranger.getByRole('heading', { name: 'This show is not here' })
     ).toBeVisible();
     const own = await stranger.request.get('/api/v1/me/events/');
     expect((await own.json()).data).toEqual([]);

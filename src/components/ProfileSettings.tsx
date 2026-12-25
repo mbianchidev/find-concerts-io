@@ -56,7 +56,7 @@ export default function ProfileSettings({ user }: { user: User }) {
             {initials}
           </span>
           <div>
-            <h2 id="profile-title">Profile settings.</h2>
+            <h2 id="profile-title">Profile settings</h2>
             <p>{user.username}</p>
           </div>
         </div>
@@ -132,7 +132,7 @@ export default function ProfileSettings({ user }: { user: User }) {
         )}
       </section>
       <section className="panel" aria-labelledby="password-title">
-        <h2 id="password-title">Account security.</h2>
+        <h2 id="password-title">Account security</h2>
         <p>
           Change your password without changing your concert history. Other
           sessions are logged out; browser push must be re-enabled for the new

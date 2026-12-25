@@ -3,20 +3,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import type { PageResult } from '@/types';
+import { ApiError } from './api-error';
 import { venueFacetSchema } from './schema';
+import { STATIC_SITE } from './site';
+
+export { ApiError };
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
-
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number,
-    public readonly code: string
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
 
 export function apiUrl(path: string): string {
   const index = path.indexOf('?');
@@ -26,6 +19,8 @@ export function apiUrl(path: string): string {
 }
 
 async function request(path: string, options?: RequestInit): Promise<unknown> {
+  if (STATIC_SITE)
+    return (await import('./static-api')).staticRequest(path, options);
   let response;
   try {
     response = await fetch(apiUrl(path), {

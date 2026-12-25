@@ -156,6 +156,12 @@ export interface VenueFacet {
   event_count: number;
 }
 
+export interface CitySummary {
+  city: string;
+  event_count: number;
+  next?: { id: string; title: string; datetime: string; venue: string };
+}
+
 export interface SourceStatus {
   id: string;
   name: string;

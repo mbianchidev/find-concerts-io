@@ -8,7 +8,8 @@ import { parseConcertDate } from './imports';
 import { logger } from './logger';
 import { classifyGenres } from './genres';
 import { supportedImage } from './images';
-import { CITY_DETAILS, type TrackedCity } from './venue-feeds';
+import { CITY_DETAILS } from './venue-feeds';
+import type { TrackedCity } from '@/lib/cities';
 
 const webUrl = z.string().refine(isWebUrl);
 

@@ -9,8 +9,7 @@ export default function ToursPage() {
     <DirectoryPage
       endpoint="/tours"
       schema={tourSchema}
-      eyebrow="COLLECTED DATES"
-      title="Tour dates."
+      title="Tour dates"
       description="We group gigs by band. Check each venue for tickets and times."
       render={(tours) => <TourList tours={tours} />}
     />

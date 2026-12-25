@@ -5,6 +5,7 @@ import type {
   ImportReport,
   Notification,
   SavedItem,
+  CitySummary,
   SourceStatus,
   Tour,
   User,
@@ -85,7 +86,13 @@ export const eventSchema: z.ZodType<Event> = z.object({
   lineup: z.array(z.string().max(500)).max(100),
   genres: z.array(z.string().max(100)).max(30),
   url: link,
-  image_url: link.optional(),
+  image_url: z
+    .union([
+      link,
+      // Pictures bundled with the exported public site.
+      z.string().regex(/^(?:\/[\w-]+)*\/images\/gigs\/[a-f0-9]+\.webp$/),
+    ])
+    .optional(),
   image_kind: z.enum(['event', 'artist', 'venue']).optional(),
   source: z.object({
     id: z.string().max(100),
@@ -166,6 +173,19 @@ export const notificationSchema: z.ZodType<Notification> = z.object({
   title: z.string(),
   created_at: z.string(),
   read_at: z.string().nullable(),
+});
+
+export const citySummarySchema: z.ZodType<CitySummary> = z.object({
+  city: z.string(),
+  event_count: z.number(),
+  next: z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      datetime: z.string(),
+      venue: z.string(),
+    })
+    .optional(),
 });
 
 export const sourceStatusSchema: z.ZodType<SourceStatus> = z.object({

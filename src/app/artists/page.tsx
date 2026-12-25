@@ -9,8 +9,7 @@ export default function ArtistsPage() {
     <DirectoryPage
       endpoint="/artists"
       schema={artistSchema}
-      eyebrow="HEADLINERS AND SUPPORT ACTS"
-      title="Find a band."
+      title="Find a band"
       description="Bands from the listings, including support acts. Follow them to hear about new gigs."
       render={(artists) => <ArtistList artists={artists} />}
     />

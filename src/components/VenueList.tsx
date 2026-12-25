@@ -12,12 +12,12 @@ export default function VenueList({
   if (loading) return <LoadingGrid />;
   if (!venues.length)
     return (
-      <EmptyState title="No venues found.">
+      <EmptyState title="No venues found">
         <p>Try another city or venue name.</p>
       </EmptyState>
     );
   return (
-    <div className="event-grid">
+    <div className="entity-list">
       {venues.map((venue) => (
         <VenueCard key={venue.id} venue={venue} />
       ))}

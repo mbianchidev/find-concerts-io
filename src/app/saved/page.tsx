@@ -21,6 +21,7 @@ import {
   SAVED_CONCERT_STATUS_LABELS,
   sortEvents,
 } from '@/lib/concerts';
+import { STATIC_SITE } from '@/lib/site';
 import { formatDate, localCalendarDate } from '@/lib/utils';
 
 const notificationsSchema = z.array(notificationSchema);
@@ -39,7 +40,7 @@ export default function SavedPage() {
   const today = localCalendarDate();
   const query = new URLSearchParams({
     page: String(page),
-    limit: '12',
+    limit: '30',
     today,
     period: archive ? 'past' : 'all',
     sort: archive ? 'date_desc' : 'date_asc',
@@ -104,17 +105,14 @@ export default function SavedPage() {
   const total = user ? concerts.data?.meta.total || 0 : guestEvents.length;
   const hasNext = user
     ? concerts.data?.meta.has_next || false
-    : page * 12 < guestEvents.length;
+    : page * 30 < guestEvents.length;
   const error = user ? concerts.error : guestConcerts.error;
   const loading =
     !ready ||
     (user ? concerts.isPending : ids.length > 0 && guestConcerts.isPending);
   return (
     <main className="container" id="main" tabIndex={-1}>
-      <PageIntro
-        eyebrow={user ? 'SAVED TO YOUR ACCOUNT' : 'SAVED IN THIS BROWSER'}
-        title={archive ? 'Your gig archive.' : 'Your saved gigs.'}
-      >
+      <PageIntro title={archive ? 'Your gig archive' : 'Your saved gigs'}>
         <p>
           {archive ? (
             user ? (
@@ -124,6 +122,8 @@ export default function SavedPage() {
             )
           ) : user ? (
             'Your saved gigs and the bands and venues you follow.'
+          ) : STATIC_SITE ? (
+            'Gigs, bands, and venues you save stay in this browser.'
           ) : (
             <>
               These saves stay in this browser.{' '}
@@ -194,14 +194,14 @@ export default function SavedPage() {
         <section aria-label={archive ? 'Concert archive' : 'Saved concerts'}>
           <div className="section-heading">
             <div>
-              <h2>{archive ? 'Past shows.' : 'Your shows.'}</h2>
+              <h2>{archive ? 'Past gigs' : 'Saved gigs'}</h2>
               <p className="result-count" role="status">
                 {total} {archive ? 'past' : 'saved'}{' '}
                 {total === 1 ? 'concert' : 'concerts'}
               </p>
             </div>
             <Link className="show-link" href="/">
-              Find another show <Icon name="arrow" />
+              Find another gig <Icon name="arrow" />
             </Link>
           </div>
           <ErrorState
@@ -215,7 +215,7 @@ export default function SavedPage() {
               events={
                 user
                   ? concerts.data?.data || []
-                  : guestEvents.slice((page - 1) * 12, page * 12)
+                  : guestEvents.slice((page - 1) * 30, page * 30)
               }
               loading={loading}
               savedView
@@ -243,7 +243,7 @@ export default function SavedPage() {
         </section>
         <aside>
           <section className="panel">
-            <h2>Following.</h2>
+            <h2>Following</h2>
             {following.length ? (
               <div className="following-list">
                 {following.map((item) => (
@@ -282,50 +282,53 @@ export default function SavedPage() {
               </p>
             )}
           </section>
-          <section className="panel">
-            <h2>Your inbox.</h2>
-            {!user ? (
-              <p>
-                Sign in for followed-artist and venue notifications. Guest
-                follows remain local to this browser.
-              </p>
-            ) : (
-              <>
-                <ErrorState error={inbox.error || markRead.error} />
-                {inbox.data?.length ? (
-                  <>
-                    <button
-                      className="text-button"
-                      onClick={() => markRead.mutate()}
-                      disabled={markRead.isPending}
-                    >
-                      Mark all as read
-                    </button>
-                    <ul className="inbox-list">
-                      {inbox.data.map((item) => (
-                        <li key={item.id}>
-                          <Link
-                            href={`/events/${encodeURIComponent(item.event_id)}`}
-                          >
-                            {!item.read_at && <span className="status-dot" />}{' '}
-                            {item.title}
-                          </Link>
-                          <small>{formatDate(item.created_at)}</small>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <p>
-                    No new shows yet. Follow an artist or venue to get started.
-                  </p>
-                )}
-                <Link className="show-link" href="/account">
-                  Notification settings <Icon name="arrow" />
-                </Link>
-              </>
-            )}
-          </section>
+          {!STATIC_SITE && (
+            <section className="panel">
+              <h2>Your inbox</h2>
+              {!user ? (
+                <p>
+                  Sign in for followed-artist and venue notifications. Guest
+                  follows remain local to this browser.
+                </p>
+              ) : (
+                <>
+                  <ErrorState error={inbox.error || markRead.error} />
+                  {inbox.data?.length ? (
+                    <>
+                      <button
+                        className="text-button"
+                        onClick={() => markRead.mutate()}
+                        disabled={markRead.isPending}
+                      >
+                        Mark all as read
+                      </button>
+                      <ul className="inbox-list">
+                        {inbox.data.map((item) => (
+                          <li key={item.id}>
+                            <Link
+                              href={`/events/${encodeURIComponent(item.event_id)}`}
+                            >
+                              {!item.read_at && <span className="status-dot" />}{' '}
+                              {item.title}
+                            </Link>
+                            <small>{formatDate(item.created_at)}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p>
+                      No new shows yet. Follow an artist or venue to get
+                      started.
+                    </p>
+                  )}
+                  <Link className="show-link" href="/account">
+                    Notification settings <Icon name="arrow" />
+                  </Link>
+                </>
+              )}
+            </section>
+          )}
         </aside>
       </div>
     </main>

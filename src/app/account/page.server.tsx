@@ -129,7 +129,6 @@ function Account() {
   return (
     <main className="container" id="main" tabIndex={-1}>
       <PageIntro
-        eyebrow="ACCOUNT"
         title={
           user ? `Hey, ${user.display_name || user.username}.` : 'Your account.'
         }
@@ -211,7 +210,7 @@ function Account() {
             <ErrorState error={error} />
           </section>
           <aside className="panel">
-            <h2>Saved gigs and concert history.</h2>
+            <h2>Saved gigs and concert history</h2>
             <p>
               Save gigs, follow bands and venues, or import your concert
               spreadsheet. Imported concerts aren&apos;t public.
@@ -231,7 +230,7 @@ function Account() {
             <ProfileSettings key={user.id} user={user} />
             {verificationToken && (
               <section className="panel">
-                <h2>Confirm your email.</h2>
+                <h2>Confirm your email</h2>
                 <p>
                   Confirm this address to enable concert emails. Your private
                   workbook notes are never included.
@@ -247,7 +246,7 @@ function Account() {
               </section>
             )}
             <section className="panel">
-              <h2>Keep your ear to the ground.</h2>
+              <h2>Keep your ear to the ground</h2>
               <p>
                 The in-app inbox works for every account. External notifications
                 need a configured provider and your explicit permission.
@@ -368,7 +367,7 @@ function Account() {
               )}
             </section>
             <section className="panel">
-              <h2>Your privacy settings.</h2>
+              <h2>Your privacy settings</h2>
               <AnalyticsSetting />
               <Link className="show-link" href="/privacy">
                 Read how your data is handled <Icon name="arrow" />
@@ -377,7 +376,7 @@ function Account() {
           </div>
           <aside>
             <section className="panel">
-              <h2>Your data. Your call.</h2>
+              <h2>Your data. Your call</h2>
               <p>
                 Export your private concerts, saved items, and in-app
                 notifications. Password hashes and session tokens are never
@@ -414,7 +413,7 @@ function Account() {
               )}
             </section>
             <section className="panel">
-              <h2>Delete your account.</h2>
+              <h2>Delete your account</h2>
               <p>
                 This permanently deletes your private concerts, imports,
                 follows, subscriptions, and saved items from the live database.

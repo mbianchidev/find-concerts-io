@@ -52,10 +52,7 @@ export default function IntegrationsPage() {
   });
   return (
     <main className="container" id="main" tabIndex={-1}>
-      <PageIntro
-        eyebrow="OPTIONAL INTEGRATIONS"
-        title="Spotify and Ticketmaster."
-      >
+      <PageIntro title="Spotify and Ticketmaster">
         <p>
           Search bands on Spotify or gigs on Ticketmaster when the server has
           API credentials. We don&apos;t send your concert spreadsheet to either
@@ -70,7 +67,7 @@ export default function IntegrationsPage() {
         <>
           <ErrorState error={health.error} />
           <section className="panel">
-            <h2>Choose what to look for.</h2>
+            <h2>Choose what to look for</h2>
             <div className="mapping-grid">
               <label htmlFor="integration-query">
                 Artist or concert
@@ -109,7 +106,7 @@ export default function IntegrationsPage() {
           </section>
           <div className="account-grid" style={{ marginTop: 25 }}>
             <section className="panel">
-              <h2>Spotify artist metadata.</h2>
+              <h2>Spotify artist metadata</h2>
               <p>
                 {health.data?.providers.spotify
                   ? 'Find artist profiles and genres. Previews appear only when Spotify actually supplies one.'
@@ -167,7 +164,7 @@ export default function IntegrationsPage() {
               )}
             </section>
             <section className="panel">
-              <h2>Ticketmaster event listings.</h2>
+              <h2>Ticketmaster event listings</h2>
               <p>
                 {health.data?.providers.ticketmaster
                   ? 'Find additional matching concerts and add verified records to the public catalogue. Incomplete records are reported, not silently discarded.'

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Event, Venue, VenueData } from '@/types';
+import type { TrackedCity } from '@/lib/cities';
 import { artistKey, venueKey } from '@/lib/concerts';
 import { eventSchema, isWebUrl, venueSchema } from '@/lib/schema';
 import type { CalendarResult } from './calendars';
@@ -519,9 +520,7 @@ export const CITY_DETAILS = {
     timeZone: 'Europe/Rome',
     localName: 'Milano',
   },
-} as const;
-
-export type TrackedCity = keyof typeof CITY_DETAILS;
+} as const satisfies Record<TrackedCity, object>;
 
 export const VENUE_FEEDS: VenueFeed[] = [
   feed({

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { STATIC_SITE } from '@/lib/site';
 import { useApp } from './AppProvider';
 import Icon from './Icon';
 import ThemeToggle from './ThemeToggle';
@@ -11,12 +12,12 @@ import ThemeToggle from './ThemeToggle';
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
 const links = [
-  { href: '/', label: 'Discover' },
+  { href: '/', label: 'Gigs' },
   { href: '/artists', label: 'Artists' },
   { href: '/venues', label: 'Venues' },
   { href: '/tours', label: 'Tours' },
-  { href: '/saved', label: 'My shows' },
-  { href: '/import', label: 'Import' },
+  { href: '/saved', label: 'My gigs' },
+  ...(STATIC_SITE ? [] : [{ href: '/import', label: 'Import' }]),
 ];
 
 export default function Header() {
@@ -57,10 +58,7 @@ export default function Header() {
               unoptimized
             />
           </span>
-          <span>
-            FIND CONCERTS
-            <span className="brand-caption">GO SEE A BAND.</span>
-          </span>
+          <span>Find Concerts</span>
         </Link>
         <nav
           id="main-navigation"
@@ -87,7 +85,7 @@ export default function Header() {
         </nav>
         <div className="header-actions">
           <ThemeToggle />
-          {authStatus === 'loading' ? (
+          {STATIC_SITE ? null : authStatus === 'loading' ? (
             <span className="account-pending" role="status">
               Checking account...
             </span>

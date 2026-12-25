@@ -105,10 +105,7 @@ export default function ImportPage() {
 
   return (
     <main className="container" id="main" tabIndex={-1}>
-      <PageIntro
-        eyebrow="PRIVATE CONCERT HISTORY"
-        title="Import your gig history."
-      >
+      <PageIntro title="Import your gig history">
         <p>
           Upload an XLSX spreadsheet, check its columns, then import it. Your
           imported concerts aren&apos;t public.
@@ -124,7 +121,7 @@ export default function ImportPage() {
           <div className="import-layout">
             <div>
               <section className="panel" aria-labelledby="upload-title">
-                <h2 id="upload-title">Start with your workbook.</h2>
+                <h2 id="upload-title">Start with your workbook</h2>
                 <p>
                   XLSX only, up to 5 MB. No records are saved until you confirm
                   the mapping.
@@ -166,7 +163,7 @@ export default function ImportPage() {
               </section>
               {preview && (
                 <section className="panel" aria-labelledby="mapping-title">
-                  <h2 id="mapping-title">Check the mapping.</h2>
+                  <h2 id="mapping-title">Check the mapping</h2>
                   <p>
                     All original fields are preserved privately, including
                     unmapped columns. Ambiguous dates stay unconfirmed instead
@@ -368,11 +365,11 @@ export default function ImportPage() {
             </div>
             <aside>
               <section className="panel">
-                <p className="eyebrow">
+                <p className="private-label">
                   <Icon name="lock" />
                   ACCOUNT-PRIVATE
                 </p>
-                <h2 style={{ marginTop: 16 }}>Private concert history.</h2>
+                <h2 style={{ marginTop: 16 }}>Private concert history</h2>
                 <p>
                   Imported gigs stay in your account. They don&apos;t appear in
                   public listings or search results.
@@ -395,7 +392,7 @@ export default function ImportPage() {
           >
             <div className="section-heading">
               <div>
-                <h2 id="my-imports-title">Your imported concerts.</h2>
+                <h2 id="my-imports-title">Your imported concerts</h2>
                 <p className="result-count" role="status">
                   {concerts.data?.meta.total || 0} private records, including
                   past shows and unconfirmed dates.

@@ -24,3 +24,13 @@ export function localCalendarDate(date = new Date()): string {
     String(date.getDate()).padStart(2, '0'),
   ].join('-');
 }
+
+/** Friday to Sunday of this week, starting today once the weekend has begun. */
+export function weekendRange(now = new Date()): { from: string; to: string } {
+  const day = now.getDay() || 7;
+  const at = (offset: number) =>
+    localCalendarDate(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
+    );
+  return { from: at(Math.max(0, 5 - day)), to: at(7 - day) };
+}

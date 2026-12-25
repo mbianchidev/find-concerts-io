@@ -10,12 +10,12 @@ export default function GenreFilters({
   onChange: (genre?: string) => void;
 }) {
   return (
-    <div className="genre-filters" role="group" aria-label="Filter by genre">
-      <span>GENRE</span>
+    <div className="chip-row" role="group" aria-label="Filter by genre">
       {[undefined, ...GENRES].map((genre) => (
         <button
+          type="button"
           key={genre || 'all'}
-          className="genre-chip"
+          className="chip"
           aria-pressed={value === genre || (!value && !genre)}
           onClick={() => onChange(genre)}
         >

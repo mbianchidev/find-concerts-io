@@ -5,6 +5,7 @@ import robotsParser from 'robots-parser';
 import { z } from 'zod';
 import type { Event, SourceStatus, Venue } from '@/types';
 import { artistKey, isUpcoming } from '@/lib/concerts';
+import { TRACKED_CITIES, type TrackedCity } from '@/lib/cities';
 import { AppError } from './errors';
 import { parseConcertDate } from './imports';
 import { logger } from './logger';
@@ -26,13 +27,7 @@ import {
 } from './calendars';
 import { ArtistGenres, classifyGenres } from './genres';
 import { TicketmasterClient } from './providers';
-import {
-  CITY_DETAILS,
-  localDateTime,
-  readVenueFeed,
-  VENUE_FEEDS,
-  type TrackedCity,
-} from './venue-feeds';
+import { localDateTime, readVenueFeed, VENUE_FEEDS } from './venue-feeds';
 
 export interface ConcertSource {
   id: string;
@@ -477,9 +472,7 @@ export function sourceStatuses(store: ConcertStore): SourceStatus[] {
       error: typeof row?.error === 'string' ? row.error : null,
     };
   };
-  const ticketmaster = process.env.TICKETMASTER_API_KEY
-    ? (Object.keys(CITY_DETAILS) as TrackedCity[])
-    : [];
+  const ticketmaster = process.env.TICKETMASTER_API_KEY ? TRACKED_CITIES : [];
   return [
     ...COLLECTION_SOURCES.map((source) =>
       status(
@@ -829,9 +822,8 @@ export async function collectConcerts(
   }
   const key = process.env.TICKETMASTER_API_KEY;
   if (key) {
-    const tracked = Object.keys(CITY_DETAILS).filter(
-      (city): city is TrackedCity =>
-        !requested.size || requested.has(artistKey(city))
+    const tracked = TRACKED_CITIES.filter(
+      (city) => !requested.size || requested.has(artistKey(city))
     );
     for (const city of tracked)
       results.push(

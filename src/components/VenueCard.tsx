@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { VenueData } from '@/types';
+import { cityStock } from '@/lib/cities';
 import { useApp } from './AppProvider';
 import Icon from './Icon';
 
@@ -19,23 +20,26 @@ export default function VenueCard({ venue }: { venue: VenueData }) {
     (item) => item.type === 'venue' && item.id === venue.id
   );
   return (
-    <article className="entity-card venue-card">
-      <div className="venue-illustration" aria-hidden="true">
-        <Icon name="location" width="52" height="52" />
-        <span>VENUE</span>
-      </div>
-      <div className="entity-content">
-        <p className="eyebrow">
-          {[venue.city, venue.country].filter(Boolean).join(' / ')}
-        </p>
+    <article className="entity-card">
+      <div>
         <h2>{venue.name}</h2>
-        <p>
-          {venue.event_count
-            ? `${venue.event_count} matching ${venue.event_count === 1 ? 'show' : 'shows'} collected`
-            : 'No matching gigs collected yet.'}
+        <p className="gig-place">
+          {venue.city && (
+            <span className="city-tag" data-stock={cityStock(venue.city)}>
+              {venue.city}
+            </span>
+          )}
+          <span>{venue.country}</span>
         </p>
+      </div>
+      <p>
+        {venue.event_count
+          ? `${venue.event_count} matching ${venue.event_count === 1 ? 'gig' : 'gigs'} collected`
+          : 'No matching gigs collected yet.'}
+      </p>
+      <p className="entity-links">
         <Link href={`/?${query}#shows`} className="show-link">
-          See the lineup <Icon name="arrow" />
+          See the lineup
         </Link>
         {(venue.url || venue.source_url) && (
           <a
@@ -48,13 +52,14 @@ export default function VenueCard({ venue }: { venue: VenueData }) {
             <Icon name="external" />
           </a>
         )}
-      </div>
+      </p>
       <button
-        className={`button ${followed ? 'button-soft' : 'button-outline'}`}
+        className="button button-outline"
         disabled={!ready || pending}
         aria-pressed={followed}
         onClick={() => void toggleSaved('venue', venue.id)}
       >
+        <Icon name={followed ? 'check' : 'bell'} />
         {followed ? 'Following venue' : 'Follow venue'}
       </button>
     </article>
