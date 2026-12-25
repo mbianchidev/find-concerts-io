@@ -695,10 +695,14 @@ test('account follows and saves survive reload and drive recommendations and cal
   ).toBeVisible();
   await page.goto('/saved/');
   await expect(
-    page.getByRole('link', { name: 'Synthetic Voltage', exact: true })
+    page
+      .getByRole('region', { name: 'Saved concerts', exact: true })
+      .getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toBeVisible();
   await expect(
-    page.getByRole('link', { name: 'Synthetic Voltage', exact: true }).last()
+    page
+      .getByRole('complementary')
+      .getByRole('link', { name: 'Synthetic Voltage', exact: true })
   ).toBeVisible();
 });
 
