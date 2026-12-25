@@ -11,6 +11,7 @@ import {
 } from '../src/server/venue-dates';
 import {
   billedArtists,
+  officialName,
   readVenueFeed,
   VENUE_FEEDS,
   type ArtistLookup,
@@ -261,7 +262,8 @@ test('the Italian metal calendar keeps the Milan area and names each hall', asyn
       'Milano · Example Club - Milano'
     ) +
       row('Thus @ La Cripta Club', 'Cusano Milanino (MI) · La Cripta') +
-      row('Thus @ Example, Roma', 'Roma · Example')
+      row('Thus @ Example, Roma', 'Roma · Example') +
+      row('Thus al Parco di Milano', '')
   );
   assert.deepEqual(
     events.map(({ venue }) => [venue.name, venue.region]),
@@ -292,6 +294,16 @@ test('one gig is recognised under the different names of its hall', async () => 
   assert.ok(sameGig(event, listed('Metropol Berlin')));
   assert.ok(sameGig(event, listed('Metropol (ex Example)')));
   assert.ok(!sameGig(event, listed('Example Hall')));
+});
+
+test('calendars use the name that a hall gives itself', () => {
+  assert.equal(
+    officialName('Tivoli Vredenburg', 'Utrecht'),
+    'TivoliVredenburg'
+  );
+  assert.equal(officialName('Metropol (ex Example)', 'Berlin'), 'Metropol');
+  assert.equal(officialName('Metropol', 'London'), 'Metropol');
+  assert.equal(officialName('Example Cellar', 'Berlin'), 'Example Cellar');
 });
 
 test('a show that moved to another hall leaves the old one', () => {

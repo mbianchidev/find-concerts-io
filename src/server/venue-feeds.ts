@@ -10,6 +10,7 @@ import { load } from './html';
 import { supportedImage } from './images';
 import { parseConcertDate } from './imports';
 import { logger } from './logger';
+import { placeKey } from './merge';
 import { tribeEvents } from './venue-cards';
 import {
   backgroundImage,
@@ -603,6 +604,16 @@ export function billedArtists(
   });
 }
 
+/** The name that a hall uses itself, so calendars do not create a second hall. */
+export function officialName(name: string, city: string): string {
+  const key = placeKey({ name, city });
+  const own = VENUE_FEEDS.find(
+    ({ calendar, venue }) =>
+      !calendar && venue.city === city && placeKey(venue) === key
+  );
+  return own?.venue.name || name;
+}
+
 /** Resolves to undefined when the artist could not be checked this time. */
 export type ArtistLookup = (
   name: string
@@ -754,6 +765,7 @@ export async function readVenueFeed(
   for (const { listing, billed } of gigs) {
     if (!listing.date) continue;
     const place = { ...source.venue, ...listing.venue };
+    place.name = officialName(place.name, place.city);
     const {
       genres,
       basis,

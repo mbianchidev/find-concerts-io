@@ -98,6 +98,7 @@ const trueMetal: ListingParser = (pages, now) =>
           .split(/\s+-\s+|,/)[0]
           .replace(/\([^)]*\)|\bdi milano\b/gi, '')
           .trim();
+        if (!hall) return [];
         const suburb = listed && !/^milano$/i.test(town) ? town : '';
         return [
           {

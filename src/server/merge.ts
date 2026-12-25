@@ -5,7 +5,7 @@ import { actKey } from './genres';
 const AGGREGATOR =
   /^(?:metal-de|metalagenda|truemetal|greyzone|trinity|ticketmaster)/;
 /** "Metropol Berlin", "Frannz Club", and "Arena (ex Hall)" name one place. */
-const placeKey = (venue: Event['venue']) => {
+export const placeKey = (venue: Pick<Event['venue'], 'name' | 'city'>) => {
   const short = actKey(
     venue.name
       .replace(/\([^)]*\)/g, ' ')
