@@ -315,7 +315,7 @@ async function fetchPage(
     throw new AppError(
       422,
       'UNTRUSTED_SOURCE',
-      'Source requests must stay on the curated HTTPS origin.'
+      `Source requests must stay on the curated HTTPS origin, not ${URL.parse(url)?.host || 'an invalid address'}.`
     );
   const request = async () => {
     await beforeRequest?.(url);
@@ -543,6 +543,7 @@ export async function collectConcerts(
   const policies = new Map<string, Promise<SourcePolicy>>();
   const photoPages = new Map<string, Promise<PagePhoto | undefined>>();
   const artistGenres = new ArtistGenres(store);
+  artistGenres.learn(store.events(null, true));
   let photoRequests = 0;
   for (const source of allSources.filter(
     (entry) => !requested.size || requested.has(artistKey(cityOf(entry)))
@@ -577,7 +578,10 @@ export async function collectConcerts(
     try {
       const reader = await sourceReader(source, policies);
       const readListing = async (url: string) => {
-        const page = await reader.read(url);
+        // A programme can live on another host, which has its own robots.txt.
+        const page = await (
+          await sourceReader({ ...source, url }, policies)
+        ).read(url);
         if (page.status !== 200)
           throw new AppError(
             502,
@@ -663,8 +667,12 @@ export async function collectConcerts(
         const pages: CalendarResult[] = [];
         if (source.parser === 'venue-feed') {
           pages.push(
-            await readVenueFeed(source, listings, (name) =>
-              artistGenres.lookup(name)
+            await readVenueFeed(
+              source,
+              listings,
+              (name) => artistGenres.lookup(name),
+              new Date(),
+              (names) => artistGenres.prepare(names)
             )
           );
         } else if (source.parser === 'metalagenda') {
@@ -717,6 +725,7 @@ export async function collectConcerts(
         }
         const events = new Map<string, Event>();
         for (const page of pages) {
+          artistGenres.learn(page.events);
           warnings.push(...page.warnings);
           skipped += page.skipped;
           for (const event of page.events) {

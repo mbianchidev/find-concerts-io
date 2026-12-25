@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { Event, Venue, VenueData } from '@/types';
-import type { TrackedCity } from '@/lib/cities';
+import type { Event, VenueData } from '@/types';
 import { artistKey, venueKey } from '@/lib/concerts';
 import { eventSchema, isWebUrl, venueSchema } from '@/lib/schema';
 import { gigTitle, type CalendarResult } from './calendars';
@@ -11,109 +10,36 @@ import { load } from './html';
 import { supportedImage } from './images';
 import { parseConcertDate } from './imports';
 import { logger } from './logger';
+import { placeKey } from './merge';
+import { tribeEvents } from './venue-cards';
+import {
+  backgroundImage,
+  feed,
+  paragraphs,
+  statusFrom,
+  text,
+  twentyFourHour,
+  localDateTime,
+  movedAway,
+  weekdayDate,
+  type FeedPage,
+  type Listing,
+  type ListingParser,
+  type VenueFeed,
+} from './venue-listing';
+import { BERLIN_FEEDS } from './venues/berlin';
+import { LONDON_FEEDS } from './venues/london';
+import { MILAN_FEEDS } from './venues/milan';
+import { NETHERLANDS_FEEDS } from './venues/netherlands';
 
-export interface FeedPage {
-  url: string;
-  text: string;
-}
-
-/** One dated entry on a venue's own programme, before genre checks. */
-export interface Listing {
-  title: string;
-  subtitle?: string;
-  date: string | null;
-  time?: string;
-  url: string;
-  image?: string;
-  tags?: string[];
-  description?: string;
-  status?: Event['status'];
-  /** False when the venue files the entry under club nights, talks, and so on. */
-  concert?: boolean;
-}
-
-type ListingParser = (pages: FeedPage[], now: Date) => Listing[];
-
-export interface VenueFeed {
-  id: string;
-  name: string;
-  url: string;
-  parser: 'venue-feed';
-  city: string;
-  timeZone: string;
-  venue: Venue;
-  pages: string[];
-  read: ListingParser;
-  delayMs?: number;
-}
-
-const text = (html: string) =>
-  load(html).root().text().replace(/\s+/g, ' ').trim();
-
-const paragraphs = (html: string) =>
-  load(html.replace(/<\/(?:p|div|li|h\d)>|<br\s*\/?>/gi, ' $&'))
-    .root()
-    .text();
-
-function backgroundImage(style = ''): string | undefined {
-  return /url\(\s*['"]?([^'")]+)/i.exec(style)?.[1];
-}
-
-function statusFrom(value: string): Event['status'] | undefined {
-  if (/cancell?ed|annullat[oa]|abgesagt|geannuleerd/i.test(value))
-    return 'cancelled';
-  if (/postponed|rinviat[oa]|verschoben|uitgesteld/i.test(value))
-    return 'postponed';
-  if (/sold[\s_-]?out|ausverkauft|uitverkocht/i.test(value)) return 'sold_out';
-  return undefined;
-}
-
-function twentyFourHour(value: string): string | undefined {
-  const match = /(\d{1,2})[:.](\d{2})\s*(AM|PM)?/i.exec(value);
-  if (!match) return undefined;
-  let hour = Number(match[1]);
-  if (match[3]) {
-    if (hour < 1 || hour > 12) return undefined;
-    hour = (hour % 12) + (match[3].toUpperCase() === 'PM' ? 12 : 0);
-  }
-  return hour < 24 && Number(match[2]) < 60
-    ? `${String(hour).padStart(2, '0')}:${match[2]}`
-    : undefined;
-}
-
-/** Adds the venue's UTC offset on that day, so daylight saving is respected. */
-export function localDateTime(
-  date: string,
-  time: string,
-  timeZone: string
-): string {
-  const offset = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    timeZoneName: 'longOffset',
-  })
-    .formatToParts(new Date(`${date}T${time}:00Z`))
-    .find((part) => part.type === 'timeZoneName')
-    ?.value.replace('GMT', '');
-  return `${date}T${time}:00${offset || '+00:00'}`;
-}
-
-/** Resolves "Friday 15th January" only when the weekday confirms the year. */
-export function weekdayDate(value: string, now: Date): string | null {
-  const match =
-    /([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)/i.exec(value);
-  if (!match) return null;
-  const today = now.toISOString().slice(0, 10);
-  for (const year of [now.getUTCFullYear(), now.getUTCFullYear() + 1]) {
-    const date = parseConcertDate(`${match[2]} ${match[3]} ${year}`).datetime;
-    if (!date || date < today) continue;
-    const weekday = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', {
-      weekday: 'short',
-      timeZone: 'UTC',
-    });
-    if (weekday.toLowerCase() === match[1].toLowerCase()) return date;
-  }
-  return null;
-}
+export {
+  CITY_DETAILS,
+  localDateTime,
+  weekdayDate,
+  type FeedPage,
+  type Listing,
+  type VenueFeed,
+} from './venue-listing';
 
 /** Reads WordPress records one by one, so a single odd record is reported, not fatal. */
 function wordpress<T, R>(
@@ -215,37 +141,6 @@ const santeria: ListingParser = (pages) =>
     }
   );
 
-const magazziniGenerali: ListingParser = (pages) =>
-  pages.flatMap((page) =>
-    z
-      .object({
-        events: z.array(
-          z.object({
-            title: z.string(),
-            url: z.string(),
-            description: z.string().nullish(),
-            all_day: z.boolean(),
-            start_date: z.string(),
-            image: z.union([z.object({ url: z.string() }), z.literal(false)]),
-            categories: z.array(z.object({ slug: z.string() })),
-          })
-        ),
-      })
-      .parse(JSON.parse(page.text))
-      .events.map((item) => {
-        const [date, time] = item.start_date.split(' ');
-        return {
-          title: text(item.title),
-          date: parseConcertDate(date).datetime,
-          time: item.all_day ? undefined : twentyFourHour(time || ''),
-          url: item.url,
-          image: item.image ? item.image.url : undefined,
-          description: paragraphs(item.description || ''),
-          concert: !item.categories.some(({ slug }) => slug === 'club'),
-        };
-      })
-  );
-
 const magnolia: ListingParser = ([programme, ...categories]) => {
   const tags = new Map<string, string[]>();
   wordpress(
@@ -284,6 +179,18 @@ const magnolia: ListingParser = ([programme, ...categories]) => {
   });
   return [...entries.values()].filter((entry) => entry.title || entry.date);
 };
+
+const so36Product = z.object({
+  title: z.string(),
+  subtitle: z.string().nullish(),
+  supertitle: z.string().nullish(),
+  valid_start_on: z.string(),
+  time_begin: z.string().nullish(),
+  url: z.string(),
+  image: z.object({ url: z.string().nullish() }).nullish(),
+  location_ids: z.array(z.number()),
+  sold_out_status_text: z.string().nullish(),
+});
 
 /** Lido and Astra run the same programme system with different class names. */
 const kulturhaeuser =
@@ -325,6 +232,34 @@ const kulturhaeuser =
         };
       });
   };
+
+const so36: ListingParser = ([page]) => {
+  const { products, locations } = z
+    .object({
+      products: z.array(z.unknown()),
+      locations: z.array(z.object({ id: z.number(), title: z.string() })),
+    })
+    .parse(JSON.parse(page.text));
+  const hall = locations.find(({ title }) => title === 'SO36')?.id;
+  return products.map((record) => {
+    const item = so36Product.safeParse(record).data;
+    if (!item) return { title: '', date: null, url: page.url };
+    return {
+      title: item.title.replace(/[\s*]+/g, ' ').trim(),
+      subtitle: item.subtitle || '',
+      date: parseConcertDate(item.valid_start_on).datetime,
+      time: twentyFourHour(item.time_begin || ''),
+      url: new URL(item.url, page.url).href,
+      image: item.image?.url || undefined,
+      // The shop also sells tickets for shows in other halls.
+      concert:
+        /^(?:konzert|festival)$/i.test(item.supertitle || '') &&
+        hall !== undefined &&
+        item.location_ids.includes(hall),
+      status: statusFrom(item.sold_out_status_text || ''),
+    };
+  });
+};
 
 const melkweg: ListingParser = ([page]) => {
   const $ = load(page.text);
@@ -469,59 +404,6 @@ const dome: ListingParser = ([page]) => {
     });
 };
 
-function feed(
-  input: Omit<VenueFeed, 'parser' | 'timeZone' | 'venue' | 'city'> & {
-    city: TrackedCity;
-    region?: string;
-  }
-): VenueFeed {
-  const { country, timeZone, region } = CITY_DETAILS[input.city];
-  return {
-    ...input,
-    parser: 'venue-feed',
-    timeZone,
-    venue: {
-      name: input.name,
-      city: input.city,
-      region: input.region || region,
-      country,
-      latitude: '',
-      longitude: '',
-    },
-  };
-}
-
-export const CITY_DETAILS = {
-  Amsterdam: {
-    country: 'Netherlands',
-    countryCode: 'NL',
-    region: '',
-    timeZone: 'Europe/Amsterdam',
-    localName: 'Amsterdam',
-  },
-  Berlin: {
-    country: 'Germany',
-    countryCode: 'DE',
-    region: '',
-    timeZone: 'Europe/Berlin',
-    localName: 'Berlin',
-  },
-  London: {
-    country: 'United Kingdom',
-    countryCode: 'GB',
-    region: 'England',
-    timeZone: 'Europe/London',
-    localName: 'London',
-  },
-  Milan: {
-    country: 'Italy',
-    countryCode: 'IT',
-    region: 'Lombardy',
-    timeZone: 'Europe/Rome',
-    localName: 'Milano',
-  },
-} as const satisfies Record<TrackedCity, object>;
-
 export const VENUE_FEEDS: VenueFeed[] = [
   feed({
     id: 'alcatraz-milan',
@@ -542,7 +424,7 @@ export const VENUE_FEEDS: VenueFeed[] = [
     pages: [
       'https://www.magazzinigenerali.org/wp-json/tribe/events/v1/events?per_page=50',
     ],
-    read: magazziniGenerali,
+    read: tribeEvents,
   }),
   feed({
     id: 'santeria-milan',
@@ -637,6 +519,14 @@ export const VENUE_FEEDS: VenueFeed[] = [
     }),
   }),
   feed({
+    id: 'so36-berlin',
+    name: 'SO36',
+    url: 'https://www.so36.com/tickets',
+    city: 'Berlin',
+    pages: ['https://www.so36.com/tickets.json'],
+    read: so36,
+  }),
+  feed({
     id: 'melkweg-amsterdam',
     name: 'Melkweg',
     url: 'https://www.melkweg.nl/en/agenda/',
@@ -644,6 +534,10 @@ export const VENUE_FEEDS: VenueFeed[] = [
     pages: ['https://www.melkweg.nl/en/agenda/'],
     read: melkweg,
   }),
+  ...BERLIN_FEEDS,
+  ...NETHERLANDS_FEEDS,
+  ...LONDON_FEEDS,
+  ...MILAN_FEEDS,
 ];
 
 const GENERIC_TAGS =
@@ -656,7 +550,11 @@ const TRIBUTE =
 const splitActs = (value: string) => value.split(/\s*[,+]\s*|\s+&\s+/);
 
 /** Splits a venue headline into the act names it actually states. */
-export function billedArtists(title: string, subtitle = ''): string[] {
+export function billedArtists(
+  title: string,
+  subtitle = '',
+  acts: string[] = []
+): string[] {
   const clean = (name: string) =>
     name
       .replace(/\((?:[^)]*)\)|\[[^\]]*\]/g, ' ')
@@ -670,18 +568,20 @@ export function billedArtists(title: string, subtitle = ''): string[] {
       .trim();
   const names = title
     .split(
-      /\s+[–—|•]\s+|\s+-\s+|\s+\+\s+|\s+\/\s+|\s+x\s+|:\s+|\s+(?:w\/|feat\.?|ft\.?)\s+/i
+      /\s+[–—|•]\s+|\s+-\s+|\s+\+\s*|\s+\/\s+|\s+x\s+|:\s+|\s+(?:w\/|feat\.?|ft\.?)\s+/i
     )
     .map(clean);
   let headliners = names.slice(0, 1);
-  if (/\s(?:w\/|feat\.?|ft\.?)\s/i.test(title))
+  if (acts.length)
+    headliners = acts.flatMap((act) => act.split(/\s+[/+]\s*/)).map(clean);
+  else if (/\s(?:w\/|feat\.?|ft\.?)\s/i.test(title))
     headliners.push(...names.slice(1).flatMap(splitActs));
-  else if (/\s[+/x]\s/i.test(title)) headliners = names;
+  else if (/\s(?:\+|[/x]\s)/i.test(title)) headliners = names;
   const billing = subtitle
     .split('|')
     .flatMap((line) => {
       const match =
-        /^\s*(?:feat\.?|with|w\/|(?:\+\s*)?(?:special\s+)?(?:support|guests?)s?\s*:?|\+)\s*(.+)$/i.exec(
+        /^\s*(?:feat\.?|with|w\/|(?:(?:\+|plus)\s*)?(?:special\s+)?(?:support|guests?)s?\b\s*:?|\+)\s*(.+)$/i.exec(
           line
         );
       return match ? splitActs(match[1].replace(/^:\s*/, '')) : [];
@@ -704,10 +604,22 @@ export function billedArtists(title: string, subtitle = ''): string[] {
   });
 }
 
+/** The name that a hall uses itself, so calendars do not create a second hall. */
+export function officialName(name: string, city: string): string {
+  const key = placeKey({ name, city });
+  const own = VENUE_FEEDS.find(
+    ({ calendar, venue }) =>
+      !calendar && venue.city === city && placeKey(venue) === key
+  );
+  return own?.venue.name || name;
+}
+
 /** Resolves to undefined when the artist could not be checked this time. */
 export type ArtistLookup = (
   name: string
 ) => Promise<string[] | null | undefined>;
+
+const ACT_JOINER = /\s+(?:&|and|with(?:\s+special\s+guests?)?)\s+/i;
 
 /**
  * "Band A & Band B" can be one act or two. Only an unknown name is split, and
@@ -718,7 +630,7 @@ async function lookupAct(
   lookup: ArtistLookup
 ): Promise<{ genres: string[] | null | undefined; acts: string[] }> {
   const genres = await lookup(name);
-  const parts = name.split(/\s+(?:&|and|with(?:\s+special\s+guests?)?)\s+/i);
+  const parts = name.split(ACT_JOINER);
   if (genres !== null || parts.length < 2) return { genres, acts: [name] };
   const found: (string[] | null)[] = [];
   for (const part of parts.slice(0, 3)) {
@@ -732,48 +644,60 @@ async function lookupAct(
   };
 }
 
+/** Genres from the venue's own tags, or undefined when they decide nothing. */
+function taggedGenres({ tags = [] }: Listing): string[] | undefined {
+  const genres = classifyGenres(tags.join(', '));
+  return genres.length || tags.some((tag) => !GENERIC_TAGS.test(tag))
+    ? genres
+    : undefined;
+}
+
+/** The acts whose genres have to be looked up to decide about a listing. */
+const actsToCheck = (listing: Listing, lineup: string[]) =>
+  taggedGenres(listing) || TRIBUTE.test(listing.title)
+    ? []
+    : lineup.slice(0, 3);
+
 async function listingGenres(
   listing: Listing,
   lineup: string[],
-  lookup: ArtistLookup
+  lookup: ArtistLookup,
+  houseGenres: string[] = []
 ): Promise<{
   genres: string[];
   basis: Event['source']['genre_basis'];
   lineup?: string[];
 }> {
-  const tagged = classifyGenres((listing.tags || []).join(', '));
-  if (tagged.length) return { genres: tagged, basis: 'venue' };
-  if ((listing.tags || []).some((tag) => !GENERIC_TAGS.test(tag)))
-    return { genres: [], basis: 'venue' };
-  if (!TRIBUTE.test(listing.title)) {
-    for (const name of lineup.slice(0, 3)) {
-      const { genres, acts } = await lookupAct(name, lookup);
-      if (genres === undefined) return { genres: [], basis: 'artist' };
-      if (genres)
-        return {
-          genres,
-          basis: 'artist',
-          lineup: lineup.flatMap((act) => (act === name ? acts : [act])),
-        };
-    }
+  const tagged = taggedGenres(listing);
+  if (tagged) return { genres: tagged, basis: 'venue' };
+  for (const name of actsToCheck(listing, lineup)) {
+    const { genres, acts } = await lookupAct(name, lookup);
+    if (genres === undefined) return { genres: [], basis: 'artist' };
+    if (genres)
+      return {
+        genres,
+        basis: 'artist',
+        lineup: lineup.flatMap((act) => (act === name ? acts : [act])),
+      };
   }
-  return {
-    genres: classifyGenres(
-      `${listing.title} ${listing.subtitle || ''} ${listing.description || ''}`
-    ),
-    basis: 'description',
-  };
+  const described = classifyGenres(
+    `${listing.title} ${listing.subtitle || ''} ${listing.description || ''}`
+  );
+  return described.length || !houseGenres.length
+    ? { genres: described, basis: 'description' }
+    : { genres: houseGenres, basis: 'house' };
 }
 
 export async function readVenueFeed(
   source: VenueFeed,
   pages: FeedPage[],
   lookup: ArtistLookup,
-  now = new Date()
+  now = new Date(),
+  prepare: (names: string[]) => Promise<void> = async () => {}
 ): Promise<CalendarResult> {
   let listings: Listing[];
   try {
-    listings = source.read(pages, now);
+    listings = source.read(pages, now, source.timeZone);
   } catch (error) {
     logger.error(
       { source: source.id, err: error },
@@ -800,16 +724,18 @@ export async function readVenueFeed(
   });
   const result: CalendarResult = {
     events: [],
-    venues: [venue],
+    venues: source.calendar ? [] : [venue],
     skipped: 0,
     warnings: [],
   };
   const today = now.toISOString().slice(0, 10);
+  const gigs: { listing: Listing; billed: string[] }[] = [];
   for (const listing of listings) {
     if (
       listing.concert === false ||
       (listing.date && listing.date < today) ||
-      NOT_A_GIG.test(listing.title)
+      NOT_A_GIG.test(listing.title) ||
+      movedAway(listing.notice || '', listing.venue?.name || source.venue.name)
     ) {
       result.skipped++;
       continue;
@@ -826,12 +752,25 @@ export async function readVenueFeed(
       );
       continue;
     }
-    const billed = billedArtists(listing.title, listing.subtitle);
+    gigs.push({
+      listing,
+      billed: billedArtists(listing.title, listing.subtitle, listing.acts),
+    });
+  }
+  await prepare(
+    gigs
+      .flatMap(({ listing, billed }) => actsToCheck(listing, billed))
+      .flatMap((name) => [...new Set([name, ...name.split(ACT_JOINER)])])
+  );
+  for (const { listing, billed } of gigs) {
+    if (!listing.date) continue;
+    const place = { ...source.venue, ...listing.venue };
+    place.name = officialName(place.name, place.city);
     const {
       genres,
       basis,
       lineup = billed,
-    } = await listingGenres(listing, billed, lookup);
+    } = await listingGenres(listing, billed, lookup, source.houseGenres);
     if (!genres.length) {
       result.skipped++;
       continue;
@@ -845,19 +784,20 @@ export async function readVenueFeed(
           ? localDateTime(listing.date, listing.time, source.timeZone)
           : listing.date,
         date_only: !listing.time,
-        venue: source.venue,
+        venue: place,
         lineup: lineup.length ? lineup : [listing.title],
         genres,
         url: listing.url,
         image_url: image,
         image_kind: image ? 'event' : undefined,
-        description: `Live at ${source.venue.name}, ${source.venue.city}. Check the venue's listing for tickets, door times, and access.`,
+        description: `Live at ${place.name}, ${place.city}. Check the venue's listing for tickets, door times, and access.`,
         source: {
           id: source.id,
           name: source.name,
           url: source.url,
           fetched_at: now.toISOString(),
-          genre_basis: basis,
+          // A calendar for many halls files gigs by genre on its own account.
+          genre_basis: listing.venue && basis === 'venue' ? 'calendar' : basis,
         },
         status: listing.status || statusFrom(listing.title) || 'scheduled',
         popularity: 0,

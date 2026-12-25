@@ -1,3 +1,4 @@
+import { officialName } from './venue-feeds';
 import { createHash } from 'node:crypto';
 import { load } from './html';
 import { z } from 'zod';
@@ -37,6 +38,8 @@ export const CALENDAR_SOURCES: CalendarSource[] = [
     venueAliases: {
       astra: 'Astra Kulturhaus',
       binuu: 'Bi Nuu',
+      'kantine berghain': 'Kantine am Berghain',
+      'mikropol berlin': 'Mikropol',
       'kesselhaus in der kulturbrauerei': 'Kesselhaus Berlin',
     },
   },
@@ -149,7 +152,9 @@ function calendarVenue(
   source: CalendarSource
 ): VenueData {
   const venue = {
-    name: source.venueAliases?.[artistKey(text(name))] || text(name),
+    name:
+      source.venueAliases?.[artistKey(text(name))] ||
+      officialName(text(name), text(city)),
     city: text(city),
     country: source.country,
     region: '',
