@@ -214,7 +214,18 @@ Actions cache. If the cache is lost, the next run starts from scratch and takes
 longer; nothing else breaks. A failing source is a warning and its earlier gigs
 stay listed. The run fails, and the live site stays as it is, when no upcoming gigs
 are left. GitHub pauses scheduled workflows in public repositories after 60 days
-without repository activity; re-enable the workflow in the Actions tab.
+without repository activity. Merging the monthly update below prevents that; if it
+still happens, re-enable the workflow in the Actions tab.
+
+## Monthly updates
+
+Dependabot opens one pull request a month with every minor and patch update of the
+npm packages and GitHub Actions, configured in `.github/dependabot.yml`. Merge it
+every month once CI is green: two skipped months exceed the 60 days above.
+
+Major versions are left out so that one breaking release cannot hold back the rest;
+find them with `npm outdated`. Node is pinned in both `.nvmrc` and `Dockerfile`, so
+upgrade the two together by hand.
 
 ## CI
 
