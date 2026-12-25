@@ -2,10 +2,12 @@ import { z } from 'zod';
 import { artistKey } from '@/lib/concerts';
 import { APP_USER_AGENT } from './http';
 import { logger } from './logger';
+import type { Event } from '@/types';
 import type { ConcertStore } from './store';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const MAX_LOOKUPS = 250;
+// About 17 minutes at one request per second, well inside a collection run.
+const MAX_LOOKUPS = 900;
 const LOOKUP_DELAY_MS = 1100;
 const MAX_ATTEMPTS = 10;
 const MAX_FAILURES = 3;
@@ -123,6 +125,7 @@ export class ArtistGenres {
   private lastRequest = 0;
   private lookups = 0;
   private failures = 0;
+  private heard = new Map<string, string[]>();
   readonly warnings = new Set<string>();
 
   constructor(
@@ -131,8 +134,30 @@ export class ArtistGenres {
     private delayMs = LOOKUP_DELAY_MS
   ) {}
 
+  /**
+   * Bands tour. Genres that a venue or calendar states for an act in one city
+   * identify the same act in the next, even when MusicBrainz does not know it.
+   */
+  learn(events: Event[]): void {
+    for (const event of events) {
+      if (!/^(?:venue|calendar)$/.test(event.source.genre_basis || ''))
+        continue;
+      for (const name of event.lineup) {
+        const key = actKey(name);
+        // Short names are shared by too many acts to carry over.
+        if (key.length > 3 && !this.heard.has(key))
+          this.heard.set(key, event.genres);
+      }
+    }
+  }
+
   /** Resolves to undefined when the artist could not be checked this time. */
   async lookup(name: string): Promise<string[] | null | undefined> {
+    const known = await this.tagged(name);
+    return known || this.heard.get(actKey(name)) || known;
+  }
+
+  private async tagged(name: string): Promise<string[] | null | undefined> {
     const key = `artist-genres:${artistKey(name)}`;
     const cached = this.store.db
       .prepare('SELECT payload FROM cache WHERE key = ? AND expires_at > ?')

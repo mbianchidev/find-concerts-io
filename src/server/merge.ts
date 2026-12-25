@@ -2,7 +2,20 @@ import type { Event } from '@/types';
 import { actKey } from './genres';
 
 // Aggregators cover many venues; the venue's own programme is closer to the truth.
-const AGGREGATOR = /^(?:metal-de|metalagenda|ticketmaster)/;
+const AGGREGATOR =
+  /^(?:metal-de|metalagenda|truemetal|greyzone|trinity|ticketmaster)/;
+/** "Metropol Berlin", "Frannz Club", and "Arena (ex Hall)" name one place. */
+const placeKey = (venue: Event['venue']) => {
+  const short = actKey(
+    venue.name
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(
+        new RegExp(`\\b(?:${venue.city}|club|szimpla|am|the)\\b`, 'gi'),
+        ' '
+      )
+  );
+  return short || actKey(venue.name);
+};
 const MAX_TIME_GAP = 3 * 60 * 60 * 1000;
 
 const timed = (event: Event) =>
@@ -38,7 +51,7 @@ export function sameGig(a: Event, b: Event): boolean {
     !!a.datetime &&
     a.datetime.slice(0, 10) === b.datetime?.slice(0, 10) &&
     actKey(a.venue.city) === actKey(b.venue.city) &&
-    actKey(a.venue.name) === actKey(b.venue.name) &&
+    placeKey(a.venue) === placeKey(b.venue) &&
     closeInTime(a, b) &&
     sharesHeadliner(a, b)
   );

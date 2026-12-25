@@ -1,0 +1,395 @@
+import { z } from 'zod';
+import { cards } from '../venue-cards';
+import { programmeDate, programmeTime } from '../venue-dates';
+import {
+  feed,
+  statusFrom,
+  text,
+  type ListingParser,
+  type VenueFeed,
+} from '../venue-listing';
+
+const festsaalPage = z.object({
+  title: z.string(),
+  sub_title: z.string().nullish(),
+  url: z.string(),
+  date: z.string().nullish(),
+  start: z.string().nullish(),
+  changed_date: z.string().nullish(),
+  changed_start: z.string().nullish(),
+  changed_text: z.string().nullish(),
+  moved: z.boolean().nullish(),
+  location: z.object({ title: z.string() }).nullish(),
+  preview_image: z.object({ download_url: z.string() }).nullish(),
+});
+
+const festsaal: ListingParser = (pages, now) =>
+  pages.flatMap((page) =>
+    z
+      .object({ items: z.array(z.unknown()) })
+      .parse(JSON.parse(page.text))
+      .items.map((record) => {
+        const item = festsaalPage.safeParse(record).data;
+        if (!item) return { title: '', date: null, url: page.url };
+        const notice = item.changed_text || '';
+        return {
+          title: text(item.title),
+          subtitle: text(item.sub_title || ''),
+          date: programmeDate(item.changed_date || item.date || '', now),
+          time: programmeTime(item.changed_start || item.start || ''),
+          url: new URL(item.url, 'https://festsaal-kreuzberg.de').href,
+          image: item.preview_image?.download_url,
+          // Shows that moved to another hall are listed there.
+          concert: !item.moved && !/findet im .+ statt/i.test(notice),
+          status: statusFrom(notice),
+        };
+      })
+  );
+
+export const BERLIN_FEEDS: VenueFeed[] = [
+  feed({
+    id: 'huxleys-berlin',
+    name: 'Huxleys Neue Welt',
+    url: 'https://huxleysneuewelt.de/events',
+    city: 'Berlin',
+    pages: ['https://huxleysneuewelt.de/events'],
+    read: cards({
+      item: 'li.event-item',
+      title: '.eventname',
+      subtitle: '.support',
+      date: 'a@href',
+      time: '.time',
+    }),
+  }),
+  feed({
+    id: 'hole44-berlin',
+    name: 'Hole44',
+    url: 'https://hole-berlin.de/',
+    city: 'Berlin',
+    pages: ['https://hole-berlin.de/'],
+    read: cards({
+      item: 'li.event-item',
+      title: 'a.artist',
+      date: 'a.artist@href',
+      time: '.event_start',
+      tags: '.event-tags a',
+    }),
+  }),
+  feed({
+    id: 'quasimodo-berlin',
+    name: 'Quasimodo',
+    url: 'https://quasimodo.club/events',
+    city: 'Berlin',
+    pages: ['https://quasimodo.club/events'],
+    read: cards({
+      item: 'ul.events > li',
+      title: '.event-title',
+      date: '.visible-xs .date',
+      time: '.time',
+      tags: '.event-tags a',
+    }),
+  }),
+  feed({
+    id: 'columbiahalle-berlin',
+    name: 'Columbiahalle',
+    url: 'https://www.columbiahalle.berlin/veranstaltungen.html',
+    city: 'Berlin',
+    pages: ['https://www.columbiahalle.berlin/veranstaltungen.html'],
+    read: cards({
+      heading: 'h1',
+      item: '.eventlist_event',
+      title: 'h2',
+      subtitle: 'h3',
+      date: '.event_datum_tag',
+      time: '.zeit',
+      link: '.calendar a@href',
+      image: '.teaserimage img@src',
+    }),
+  }),
+  feed({
+    id: 'columbia-theater-berlin',
+    name: 'Columbia Theater',
+    url: 'https://columbia-theater.de/',
+    city: 'Berlin',
+    pages: ['https://columbia-theater.de/'],
+    read: cards({
+      item: 'a.item',
+      title: '.item-title',
+      subtitle: '.item-tour-text',
+      date: '@href',
+      link: '@href',
+    }),
+  }),
+  feed({
+    id: 'wild-at-heart-berlin',
+    name: 'Wild at Heart',
+    url: 'https://www.wildatheartberlin.de/concerts.php',
+    city: 'Berlin',
+    pages: ['https://www.wildatheartberlin.de/concerts.php'],
+    read: cards({
+      item: 'tr',
+      title: '.band',
+      acts: '.band, .supportband',
+      date: '.datum',
+      tags: '.stil-country',
+    }),
+  }),
+  feed({
+    id: 'badehaus-berlin',
+    name: 'Badehaus',
+    url: 'https://badehaus-berlin.com/events/',
+    city: 'Berlin',
+    pages: ['https://badehaus-berlin.com/events/'],
+    read: cards({
+      item: 'div.nomargin',
+      title: 'h2 a',
+      date: '.eventinfo',
+      time: '.eventinfo',
+      link: 'h2 a@href',
+      description: 'h2 + p',
+    }),
+  }),
+  feed({
+    id: 'kesselhaus-berlin',
+    name: 'Kesselhaus Berlin',
+    url: 'https://www.kesselhaus.net/de/calendar',
+    city: 'Berlin',
+    pages: ['https://www.kesselhaus.net/de/calendar'],
+    read: cards({
+      item: 'a.item-link',
+      title: '.title',
+      subtitle: '.subtitle',
+      date: 'time@datetime',
+      link: '@href',
+      keep: ['.category', /konzert|festival/i],
+    }),
+  }),
+  feed({
+    id: 'frannz-berlin',
+    name: 'Frannz Club',
+    url: 'https://frannz.eu/',
+    city: 'Berlin',
+    pages: ['https://frannz.eu/'],
+    read: cards({
+      item: 'div.content',
+      title: '.event-title',
+      subtitle: '.event-subtitle, .event-support',
+      date: ['.event-dayname', '.event-day', '.event-month'],
+      time: 'li.event-start',
+      keep: ['.event-typ', /konzert/i],
+    }),
+  }),
+  feed({
+    id: 'privatclub-berlin',
+    name: 'Privatclub',
+    url: 'https://privatclub-berlin.de/',
+    city: 'Berlin',
+    pages: ['https://privatclub-berlin.de/'],
+    read: cards({
+      item: 'a.event_header',
+      title: '.titel',
+      subtitle: '.untertitel',
+      date: ['.datum_part1', '.datum_part2'],
+      time: '.einlass',
+      link: '@href',
+      tags: '.typdesktop',
+      keep: ['.event_typ', /konzert/i],
+    }),
+  }),
+  feed({
+    id: 'bi-nuu-berlin',
+    name: 'Bi Nuu',
+    url: 'https://binuu.de/de/events',
+    city: 'Berlin',
+    pages: ['https://binuu.de/de/events'],
+    read: cards({
+      item: 'a.event-item',
+      title: '.event-title',
+      date: 'time',
+      link: '@href',
+    }),
+  }),
+  feed({
+    id: 'metropol-berlin',
+    name: 'Metropol',
+    url: 'https://metropol-berlin.de/events/',
+    city: 'Berlin',
+    pages: ['https://metropol-berlin.de/events/'],
+    read: cards({
+      item: 'li.ev',
+      title: '.ev__link',
+      subtitle: '.ev__sub',
+      date: 'time@datetime',
+      link: '.ev__link@href',
+      keep: ['.ev__cat', /konzert/i],
+    }),
+  }),
+  feed({
+    id: 'gretchen-berlin',
+    name: 'Gretchen',
+    url: 'https://www.gretchen-club.de/',
+    city: 'Berlin',
+    pages: ['https://www.gretchen-club.de/'],
+    read: cards({
+      item: 'div.gig',
+      title: 'h2 a',
+      date: '.date strong',
+      time: '.date',
+      link: 'h2 a@href',
+      description: '.title',
+    }),
+  }),
+  feed({
+    id: 'festsaal-kreuzberg-berlin',
+    name: 'Festsaal Kreuzberg',
+    url: 'https://festsaal-kreuzberg.de/de/programm/',
+    city: 'Berlin',
+    pages: [
+      'https://admin.festsaal-kreuzberg.de/api/v2/pages/?type=home.EventPage&fields=sub_title,date,start,changed_date,changed_start,changed_text,moved,location,preview_image&limit=20&order=-date',
+      ...[20, 40, 60].map(
+        (offset) =>
+          `https://admin.festsaal-kreuzberg.de/api/v2/pages/?type=home.EventPage&fields=sub_title,date,start,changed_date,changed_start,changed_text,moved,location,preview_image&limit=20&order=-date&offset=${offset}`
+      ),
+    ],
+    read: festsaal,
+  }),
+  feed({
+    id: 'cassiopeia-berlin',
+    name: 'Cassiopeia',
+    url: 'https://cassiopeia-berlin.de/club',
+    city: 'Berlin',
+    pages: [
+      'https://cassiopeia-berlin.de/club',
+      ...[2, 3, 4, 5, 6, 7, 8].map(
+        (page) => `https://cassiopeia-berlin.de/club?f74de34a_page=${page}`
+      ),
+    ],
+    read: cards({
+      item: '.event-item',
+      title: '[fs-cmsfilter-field="title"]',
+      date: '.event-details-overwrapper',
+      time: '.event-details-overwrapper',
+      image: '.event-image-wrapper@style',
+      description: '[fs-cmsfilter-field="genre"]',
+      keep: ['[fs-cmsfilter-field="category"]', /konzert/i],
+    }),
+  }),
+  feed({
+    id: 'schokoladen-berlin',
+    name: 'Schokoladen',
+    url: 'https://www.schokoladen-mitte.de/',
+    city: 'Berlin',
+    pages: ['https://www.schokoladen-mitte.de/'],
+    read: cards({
+      item: 'div.event',
+      title: 'h2',
+      date: '.event-info@data-event-date',
+      time: '.event-facts',
+      description: '.subtitle',
+      keep: ['.category', /musik|konzert/i],
+    }),
+  }),
+  feed({
+    id: 'supamolly-berlin',
+    name: 'Supamolly',
+    url: 'https://www.supamolly.de/',
+    city: 'Berlin',
+    pages: ['https://www.supamolly.de/'],
+    read: cards({
+      item: 'tr.event',
+      title: '.tit',
+      acts: '.tit',
+      date: '@id',
+      time: '.uhr',
+      description: '.beschr',
+    }),
+  }),
+  feed({
+    id: 'clash-berlin',
+    name: 'Clash',
+    url: 'https://clash-berlin.de/',
+    city: 'Berlin',
+    pages: ['https://clash-berlin.de/'],
+    read: cards({
+      item: '.item',
+      title: '.gig-title',
+      acts: '.sub-title',
+      date: ['.meta-list .time', '.number', '.month'],
+      time: '.meta-list .time',
+    }),
+  }),
+  feed({
+    id: 'zitadelle-berlin',
+    name: 'Zitadelle Spandau',
+    url: 'https://citadel-music-festival.de/',
+    city: 'Berlin',
+    pages: ['https://citadel-music-festival.de/'],
+    read: cards({
+      item: 'a.cmf-link',
+      title: '.cmf-title',
+      date: 'time@datetime',
+      time: '.cmf-time',
+      link: '@href',
+    }),
+  }),
+  feed({
+    id: 'tempodrom-berlin',
+    name: 'Tempodrom',
+    url: 'https://www.tempodrom.de/',
+    city: 'Berlin',
+    pages: ['https://www.tempodrom.de/'],
+    read: cards({
+      item: 'a.box-light',
+      title: 'h2',
+      date: '.datewrap-1 .date',
+      time: '.datewrap-1 .date',
+      link: '@href',
+    }),
+  }),
+  feed({
+    id: 'uber-eats-music-hall-berlin',
+    name: 'Uber Eats Music Hall',
+    url: 'https://www.uber-eats-music-hall.de/events',
+    city: 'Berlin',
+    pages: ['https://www.uber-eats-music-hall.de/events'],
+    read: cards({
+      item: 'div.entry',
+      title: 'h3 a',
+      date: '.date',
+      time: '.date',
+      link: 'h3 a@href',
+    }),
+  }),
+  feed({
+    id: 'greyzone-berlin',
+    name: 'Greyzone Concerts',
+    calendar: true,
+    url: 'https://www.greyzone-concerts.de/',
+    city: 'Berlin',
+    pages: ['https://www.greyzone-concerts.de/'],
+    read: cards({
+      item: 'li.clearfix',
+      title: 'h2.title a',
+      subtitle: '.subtitle',
+      date: ['.dateDay', '.dateMonthYear'],
+      time: '.hours',
+      link: 'h2.title a@href',
+      tags: '.type',
+      venue: '.loc',
+    }),
+  }),
+  feed({
+    id: 'trinity-berlin',
+    name: 'Trinity Music',
+    calendar: true,
+    url: 'https://trinitymusic.de/',
+    city: 'Berlin',
+    pages: ['https://trinitymusic.de/'],
+    read: cards({
+      item: 'article.trinity-event',
+      title: '.trinity-event__title',
+      date: '.date',
+      venue: '.venue',
+    }),
+  }),
+];

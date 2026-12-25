@@ -31,15 +31,17 @@ function read(id: string, pages: string[], find = lookup) {
   );
 }
 
-test('every tracked city has direct venue coverage on its own HTTPS origin', () => {
+test('every tracked city has direct venue coverage on its own HTTPS site', () => {
   assert.deepEqual(
     [...new Set(VENUE_FEEDS.map((source) => source.city))].sort(),
-    ['Amsterdam', 'Berlin', 'London', 'Milan']
+    ['Amsterdam', 'Berlin', 'Haarlem', 'London', 'Milan', 'Utrecht']
   );
   for (const source of VENUE_FEEDS)
     for (const page of source.pages) {
       assert.equal(new URL(page).protocol, 'https:');
-      assert.equal(new URL(page).origin, new URL(source.url).origin);
+      const site = (url: string) =>
+        new URL(url).hostname.split('.').slice(-2).join('.');
+      assert.equal(site(page), site(source.url));
     }
 });
 
@@ -194,6 +196,53 @@ test('Berlin programme entries use the start time and billed support acts', asyn
   assert.equal(result.events.length, 1);
   assert.equal(result.events[0].datetime, '2027-01-28T19:30:00+01:00');
   assert.deepEqual(result.events[0].lineup, ['MOCK ANVIL', 'PAPER SAINTS']);
+});
+
+test('SO36 keeps concerts in its own hall with their support acts', async () => {
+  const product = (id: number, title: string, more = {}) => ({
+    title,
+    subtitle: '',
+    supertitle: 'Konzert',
+    valid_start_on: '2027-02-05',
+    time_begin: '19:00',
+    location_ids: [1],
+    sold_out_status_text: null,
+    image: { url: `/uploads/so36/ticket/image/${id}/poster.jpeg` },
+    url: `/produkte/${id}-tickets-example`,
+    ...more,
+  });
+  const result = await read('so36-berlin', [
+    JSON.stringify({
+      locations: [
+        { id: 1, title: 'SO36' },
+        { id: 2, title: 'Fictional Annex' },
+      ],
+      products: [
+        product(1, 'MOCK ANVIL', { subtitle: '+ PAPER SAINTS + THUS' }),
+        product(2, 'FICTIONAL STATIC *ZUSATZSHOW*', {
+          subtitle: 'Plus Special Guest: Paper Saints',
+          sold_out_status_text: 'Ausverkauft',
+        }),
+        product(3, 'Mock Anvil', { supertitle: 'Party' }),
+        product(4, 'Mock Anvil', { location_ids: [2] }),
+        { id: 5 },
+      ],
+    }),
+  ]);
+  assert.equal(result.events.length, 2);
+  assert.equal(result.warnings.length, 1);
+  const [first, second] = result.events;
+  assert.equal(first.datetime, '2027-02-05T19:00:00+01:00');
+  assert.equal(first.status, 'scheduled');
+  assert.equal(first.url, 'https://www.so36.com/produkte/1-tickets-example');
+  assert.equal(
+    first.image_url,
+    'https://www.so36.com/uploads/so36/ticket/image/1/poster.jpeg'
+  );
+  assert.deepEqual(first.lineup, ['MOCK ANVIL', 'PAPER SAINTS', 'THUS']);
+  assert.equal(second.title, 'FICTIONAL STATIC ZUSATZSHOW');
+  assert.deepEqual(second.lineup, ['FICTIONAL STATIC', 'Paper Saints']);
+  assert.equal(second.status, 'sold_out');
 });
 
 test('London and Amsterdam programmes are read from their own markup', async () => {

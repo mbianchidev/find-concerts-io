@@ -6,7 +6,7 @@ shows when each one was last collected and what went wrong.
 
 | City      | Sources                                                                                      |
 | --------- | -------------------------------------------------------------------------------------------- |
-| Berlin    | metal.de concert calendar, Lido, Astra Kulturhaus                                            |
+| Berlin    | metal.de concert calendar, Lido, Astra Kulturhaus, SO36                                      |
 | Amsterdam | Metal Agenda, Melkweg                                                                        |
 | London    | The Underworld, The Black Heart, Electric Ballroom, Electric Brixton, The Dome, Scala, Troxy |
 | Milan     | Alcatraz, Magazzini Generali, Santeria, Circolo Magnolia                                     |
