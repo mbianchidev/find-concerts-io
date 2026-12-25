@@ -17,9 +17,9 @@ export default function PrivacyPage() {
       <div className="panel prose">
         <h2>What stays in your browser</h2>
         <p>
-          Gigs you save, bands and venues you follow, and your light or dark
-          choice are kept in this browser&apos;s local storage. They are never
-          sent anywhere. Clearing site data removes them.
+          Gigs you save, bands and venues you follow, saved filters, and your
+          light or dark choice are kept in this browser&apos;s local storage.
+          They are never sent anywhere. Clearing site data removes them.
         </p>
         <h2>What other services see</h2>
         <p>

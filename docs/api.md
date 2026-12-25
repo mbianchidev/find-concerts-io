@@ -51,6 +51,8 @@ List filters: `artist`, `city`, `location`, `date=YYYY-MM-DD`, `date_from`,
 `date_to`, `period`, `venue`, `sort`, `genre`, and where applicable
 `past=true`, `saved=true`, or `view=trending`. The public event endpoint accepts
 at most 30 comma-separated `ids` for guest shortlists and never resolves private IDs.
+`genre` takes several comma-separated genres and matches gigs with any of them, for
+example `genre=Metal,Hardcore%20punk`.
 
 `city` is a trimmed, case-insensitive, NFKC-normalized full-city match, with a
 250-character limit. It does not match venue names or nearby towns. It combines

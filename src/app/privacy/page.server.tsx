@@ -41,10 +41,10 @@ export default function PrivacyPage() {
         <p>
           The essential HttpOnly session cookie expires after 30 days and is
           revoked on sign-out. Guest saves stay in local storage and are not
-          silently uploaded on sign-in. Privacy consent also stays in local
-          storage. The offline cache contains only public static assets and a
-          generic offline page, never account pages, private concerts, or API
-          responses.
+          silently uploaded on sign-in. Saved filters and privacy consent also
+          stay in local storage. The offline cache contains only public static
+          assets and a generic offline page, never account pages, private
+          concerts, or API responses.
         </p>
         <h2 style={{ marginTop: 25 }}>Analytics and operational logs</h2>
         <p>

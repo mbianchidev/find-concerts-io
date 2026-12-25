@@ -6,6 +6,7 @@ import type { z } from 'zod';
 import { useApiPage } from '@/lib/api';
 import { searchFiltersSchema } from '@/lib/schema';
 import { localCalendarDate } from '@/lib/utils';
+import SavedFilters from './SavedFilters';
 import SearchBar from './SearchBar';
 import GenreFilters from './GenreFilters';
 import { ErrorState, LoadingGrid, PageIntro, Pager } from './Ui';
@@ -56,7 +57,7 @@ function DirectoryContent<T>({
         <p>{description}</p>
       </PageIntro>
       <SearchBar
-        key={JSON.stringify(filters)}
+        key={JSON.stringify({ ...filters, genre: '', sort: '' })}
         initial={filters}
         venues={results.data?.meta.venues}
         venuesPending={results.isFetching}
@@ -75,6 +76,21 @@ function DirectoryContent<T>({
           onChange={(genre) => update({ genre })}
         />
       </SearchBar>
+      <SavedFilters
+        filters={filters}
+        venueName={
+          results.data?.meta.venues?.find(({ id }) => id === filters.venue)
+            ?.name
+        }
+        onApply={(next) =>
+          update({
+            ...Object.fromEntries(
+              Object.keys(filters).map((key) => [key, undefined])
+            ),
+            ...next,
+          })
+        }
+      />
       <section className="directory-results" aria-label={title}>
         <ErrorState
           error={results.error}

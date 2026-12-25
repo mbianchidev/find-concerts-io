@@ -36,7 +36,7 @@ not pre-filled in external map links. The operator must disclose the selected
 geocoder and review the [OSMF privacy policy](https://osmfoundation.org/wiki/Privacy_Policy).
 
 The essential session cookie expires after 30 days and is revoked on sign-out.
-Guest saves and opt-in preferences stay in browser storage. The offline worker
+Guest saves, saved filters, and opt-in preferences stay in browser storage. The offline worker
 stores only public static assets and a generic offline page, never API responses
 or private HTML. Optional push delivery is session-bound; email is verified
 and opt-in. The app does not sell personal data.

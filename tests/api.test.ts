@@ -184,6 +184,8 @@ test('venues with no upcoming shows remain city-filterable and followable', asyn
       store
     );
     assert.equal((await directory.json()).meta.total, 1);
+    const several = await handleApi(request('/venues?genre=Rock,Metal'), store);
+    assert.equal((await several.json()).meta.total, 1);
     const cities = await handleApi(request('/cities'), store);
     assert.deepEqual((await cities.json()).data, ['Example City']);
     const registration = await handleApi(

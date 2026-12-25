@@ -81,6 +81,19 @@ test('search includes support acts, venues, and case-insensitive genres', () => 
   assert.equal(filterEvents(events, { genre: 'jazz' }).length, 0);
 });
 
+test('several genres match gigs that have any of them', () => {
+  const events = [
+    concert({ id: 'metal', genres: ['Metal'] }),
+    concert({ id: 'hardcore', genres: ['Hardcore punk'] }),
+    concert({ id: 'rock', genres: ['Rock'] }),
+  ];
+  const ids = (genre: string) =>
+    filterEvents(events, { genre }).map((event) => event.id);
+  assert.deepEqual(ids('Metal,Hardcore punk'), ['metal', 'hardcore']);
+  assert.deepEqual(ids(' metal , '), ['metal']);
+  assert.deepEqual(ids(','), ['metal', 'hardcore', 'rock']);
+});
+
 test('city filters match the complete normalized city, not venue names or nearby cities', () => {
   const matching = concert();
   const nearby = concert({
