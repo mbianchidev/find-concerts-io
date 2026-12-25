@@ -1,6 +1,5 @@
-# One pull request a month with every minor and patch update. Merging it keeps
-# the repository active, which keeps the scheduled gig collection running: see
-# "Monthly updates" in docs/development.md.
+# One pull request a month with every minor and patch update: see "Monthly
+# updates" in docs/development.md.
 version: 2
 
 multi-ecosystem-groups:

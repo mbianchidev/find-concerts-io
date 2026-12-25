@@ -16,3 +16,4 @@ test-results
 **/*.numbers
 public/catalogue.json
 public/images/gigs
+data

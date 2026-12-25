@@ -214,14 +214,21 @@ Actions cache. If the cache is lost, the next run starts from scratch and takes
 longer; nothing else breaks. A failing source is a warning and its earlier gigs
 stay listed. The run fails, and the live site stays as it is, when no upcoming gigs
 are left. GitHub pauses scheduled workflows in public repositories after 60 days
-without repository activity. Merging the monthly update below prevents that; if it
-still happens, re-enable the workflow in the Actions tab.
+without repository activity. The merges below are meant to prevent that; if it still
+happens, re-enable the workflow in the Actions tab.
+
+After each deployment from `main`, the `record` job writes the upcoming gigs to
+`data/concerts.json`, one per line, and opens and merges a pull request when the list
+changed. Its history shows when each gig was found. The site does not read this file.
+The job needs **Settings > Actions > General > Allow GitHub Actions to create and
+approve pull requests**. Without it the job fails, but the site is already deployed.
+Merges made by a workflow's own token start no other workflow, so this cannot loop.
 
 ## Monthly updates
 
 Dependabot opens one pull request a month with every minor and patch update of the
 npm packages and GitHub Actions, configured in `.github/dependabot.yml`. Merge it
-every month once CI is green: two skipped months exceed the 60 days above.
+every month once CI is green.
 
 Major versions are left out so that one breaking release cannot hold back the rest;
 find them with `npm outdated`. Node is pinned in both `.nvmrc` and `Dockerfile`, so
