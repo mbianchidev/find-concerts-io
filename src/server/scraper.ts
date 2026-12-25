@@ -667,8 +667,12 @@ export async function collectConcerts(
         const pages: CalendarResult[] = [];
         if (source.parser === 'venue-feed') {
           pages.push(
-            await readVenueFeed(source, listings, (name) =>
-              artistGenres.lookup(name)
+            await readVenueFeed(
+              source,
+              listings,
+              (name) => artistGenres.lookup(name),
+              new Date(),
+              (names) => artistGenres.prepare(names)
             )
           );
         } else if (source.parser === 'metalagenda') {

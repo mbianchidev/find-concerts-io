@@ -63,8 +63,10 @@ Everything else is left out. This misses small bands without tags, and a wrong
 community tag can let a gig through. Each gig records which rule was used in
 `source.genre_basis`.
 
-MusicBrainz allows one request per second. Results are cached for 60 days, or
-seven days for unknown names, and one run looks up at most 900 artists.
+MusicBrainz allows one request per second and is often busy, so names with several
+words are looked up ten at a time. Results are cached for 60 days, or seven days for
+unknown names. One run spends at most 40 minutes on lookups; the rest wait for the
+next one.
 
 ## Duplicates
 

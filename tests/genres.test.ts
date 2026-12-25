@@ -98,3 +98,36 @@ test('artist lookups retry load shedding, cache results, and report outages', as
     store.close();
   }
 });
+
+test('several acts share a request unless the result page is cut off', async () => {
+  const store = new ConcertStore(':memory:');
+  const asked: number[] = [];
+  const fetcher: typeof fetch = async (input) => {
+    const query = new URL(String(input)).searchParams.get('query') || '';
+    const names = [...query.matchAll(/artist:"([^"]+)"/g)].map(
+      ([, name]) => name
+    );
+    asked.push(names.length);
+    return Response.json({
+      count: names.length > 2 ? 500 : names.length,
+      artists: names.map((name) => ({ name, tags: tags(['punk', 3]) })),
+    });
+  };
+  try {
+    const genres = new ArtistGenres(store, fetcher, 0);
+    await genres.prepare(['Mock Anvil', 'Paper Saints', 'Solo', 'mock anvil']);
+    assert.deepEqual(asked, [2]);
+    assert.deepEqual(await genres.lookup('Paper Saints'), ['Punk']);
+    assert.deepEqual(asked, [2]);
+    await genres.prepare(['Tin Choir', 'Glass Riot', 'Mild Panic', 'Dry Ink']);
+    assert.deepEqual(asked, [2, 4, 2, 2]);
+
+    const spent = new ArtistGenres(store, fetcher, 0, 0);
+    await spent.prepare(['Late Arrival', 'Later Still']);
+    assert.equal(await spent.lookup('Late Arrival'), undefined);
+    assert.equal(asked.length, 4);
+    assert.equal(spent.warnings.size, 1);
+  } finally {
+    store.close();
+  }
+});

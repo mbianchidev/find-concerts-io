@@ -607,6 +607,8 @@ export type ArtistLookup = (
   name: string
 ) => Promise<string[] | null | undefined>;
 
+const ACT_JOINER = /\s+(?:&|and|with(?:\s+special\s+guests?)?)\s+/i;
+
 /**
  * "Band A & Band B" can be one act or two. Only an unknown name is split, and
  * the billing changes only when every part is a known artist.
@@ -616,7 +618,7 @@ async function lookupAct(
   lookup: ArtistLookup
 ): Promise<{ genres: string[] | null | undefined; acts: string[] }> {
   const genres = await lookup(name);
-  const parts = name.split(/\s+(?:&|and|with(?:\s+special\s+guests?)?)\s+/i);
+  const parts = name.split(ACT_JOINER);
   if (genres !== null || parts.length < 2) return { genres, acts: [name] };
   const found: (string[] | null)[] = [];
   for (const part of parts.slice(0, 3)) {
@@ -630,6 +632,20 @@ async function lookupAct(
   };
 }
 
+/** Genres from the venue's own tags, or undefined when they decide nothing. */
+function taggedGenres({ tags = [] }: Listing): string[] | undefined {
+  const genres = classifyGenres(tags.join(', '));
+  return genres.length || tags.some((tag) => !GENERIC_TAGS.test(tag))
+    ? genres
+    : undefined;
+}
+
+/** The acts whose genres have to be looked up to decide about a listing. */
+const actsToCheck = (listing: Listing, lineup: string[]) =>
+  taggedGenres(listing) || TRIBUTE.test(listing.title)
+    ? []
+    : lineup.slice(0, 3);
+
 async function listingGenres(
   listing: Listing,
   lineup: string[],
@@ -639,21 +655,17 @@ async function listingGenres(
   basis: Event['source']['genre_basis'];
   lineup?: string[];
 }> {
-  const tagged = classifyGenres((listing.tags || []).join(', '));
-  if (tagged.length) return { genres: tagged, basis: 'venue' };
-  if ((listing.tags || []).some((tag) => !GENERIC_TAGS.test(tag)))
-    return { genres: [], basis: 'venue' };
-  if (!TRIBUTE.test(listing.title)) {
-    for (const name of lineup.slice(0, 3)) {
-      const { genres, acts } = await lookupAct(name, lookup);
-      if (genres === undefined) return { genres: [], basis: 'artist' };
-      if (genres)
-        return {
-          genres,
-          basis: 'artist',
-          lineup: lineup.flatMap((act) => (act === name ? acts : [act])),
-        };
-    }
+  const tagged = taggedGenres(listing);
+  if (tagged) return { genres: tagged, basis: 'venue' };
+  for (const name of actsToCheck(listing, lineup)) {
+    const { genres, acts } = await lookupAct(name, lookup);
+    if (genres === undefined) return { genres: [], basis: 'artist' };
+    if (genres)
+      return {
+        genres,
+        basis: 'artist',
+        lineup: lineup.flatMap((act) => (act === name ? acts : [act])),
+      };
   }
   return {
     genres: classifyGenres(
@@ -667,7 +679,8 @@ export async function readVenueFeed(
   source: VenueFeed,
   pages: FeedPage[],
   lookup: ArtistLookup,
-  now = new Date()
+  now = new Date(),
+  prepare: (names: string[]) => Promise<void> = async () => {}
 ): Promise<CalendarResult> {
   let listings: Listing[];
   try {
@@ -703,6 +716,7 @@ export async function readVenueFeed(
     warnings: [],
   };
   const today = now.toISOString().slice(0, 10);
+  const gigs: { listing: Listing; billed: string[] }[] = [];
   for (const listing of listings) {
     if (
       listing.concert === false ||
@@ -724,7 +738,18 @@ export async function readVenueFeed(
       );
       continue;
     }
-    const billed = billedArtists(listing.title, listing.subtitle, listing.acts);
+    gigs.push({
+      listing,
+      billed: billedArtists(listing.title, listing.subtitle, listing.acts),
+    });
+  }
+  await prepare(
+    gigs
+      .flatMap(({ listing, billed }) => actsToCheck(listing, billed))
+      .flatMap((name) => [...new Set([name, ...name.split(ACT_JOINER)])])
+  );
+  for (const { listing, billed } of gigs) {
+    if (!listing.date) continue;
     const place = { ...source.venue, ...listing.venue };
     const {
       genres,
