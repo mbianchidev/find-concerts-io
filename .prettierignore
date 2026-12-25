@@ -8,4 +8,4 @@ test-results
 coverage
 out
 public/catalogue.json
-data/concerts.json
+/data

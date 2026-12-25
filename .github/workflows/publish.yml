@@ -45,6 +45,10 @@ jobs:
           path: .data
           key: catalogue-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: catalogue-
+      # Some venue sites refuse GitHub's servers. This runs first, so that what
+      # the collection below can read itself always wins.
+      - name: Add gigs collected on another computer
+        run: npm run import:local || echo "::warning::data/local-gigs.json could not be used; see the log."
       - name: Collect gigs
         env:
           TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
