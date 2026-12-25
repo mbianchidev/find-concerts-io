@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decodeStream, loadBuffer } from 'cheerio';
 import {
   classifyGenres,
   parseSourcePage,
@@ -14,27 +13,6 @@ import {
 import { CALENDAR_SOURCES } from '../src/server/calendars';
 import { ConcertStore } from '../src/server/store';
 import { concert } from './fixtures';
-
-test('Cheerio keeps UTF-8, Windows-1252 buffers, and streamed HTML working with the encoding override', async () => {
-  const legacy = Buffer.from(
-    '<meta charset="windows-1252"><h1>Synthetic Caf\u00e9</h1>',
-    'latin1'
-  );
-  assert.equal(loadBuffer(legacy)('h1').text(), 'Synthetic Caf\u00e9');
-  const utf8 = Buffer.from(
-    '<meta charset="utf-8"><h1>Synthetic \u00c5ngstr\u00f6m</h1>'
-  );
-  assert.equal(loadBuffer(utf8)('h1').text(), 'Synthetic \u00c5ngstr\u00f6m');
-  const streamed = await new Promise<string>((resolve, reject) => {
-    const stream = decodeStream({}, (error, $) => {
-      if (error) reject(error);
-      else resolve($('h1').text());
-    });
-    stream.on('error', reject);
-    stream.end(legacy);
-  });
-  assert.equal(streamed, 'Synthetic Caf\u00e9');
-});
 
 test('official page adapters classify only event content and preserve sold-out status', () => {
   const html = `<article class="event">

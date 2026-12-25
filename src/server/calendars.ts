@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { load } from 'cheerio';
+import { load } from './html';
 import { z } from 'zod';
 import type { Event, VenueData } from '@/types';
 import { artistKey, venueKey } from '@/lib/concerts';

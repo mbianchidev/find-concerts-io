@@ -1,4 +1,4 @@
-import { load } from 'cheerio';
+import { load } from './html';
 import type { Event, VenueData } from '@/types';
 import { artistKey, venueKey } from '@/lib/concerts';
 import sources from '@/lib/image-sources.json';
