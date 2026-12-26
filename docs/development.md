@@ -238,8 +238,24 @@ This writes every upcoming public gig to `data/local-gigs.json`. Each publish ru
 adds the file before it collects, so its own newer results win. Repeat this to pick
 up new gigs and changes from those sites; gigs already in the file stay listed until
 their date. A change to the file alone starts no publish
-run; it is used by the next scheduled one. Sources that refuse your computer too, or
+run; it is used by the next one. Sources that refuse your computer too, or
 whose `robots.txt` excludes them, stay out.
+
+On a Mac this can run by itself once a day, with `gh` signed in:
+
+```bash
+./scripts/mac-collection.sh install
+```
+
+The job runs at 10:00, or at the next wake-up if the Mac was asleep; set
+`COLLECT_HOUR` to choose another hour. It works in its own copy of the repository in
+`~/Library/Application Support/find-concerts`, updates it from `main`, collects, and
+commits `data/local-gigs.json` when a gig is new or changed. The commit hook runs
+lint, types, and tests before the pull request is opened and merged, since CI skips
+data-only changes. Then it starts a publish run.
+
+`./scripts/mac-collection.sh start` runs it now, `status` shows the last run, and
+`uninstall` stops it. Logs are kept for 14 days in `~/Library/Logs/find-concerts`.
 
 ## Monthly updates
 

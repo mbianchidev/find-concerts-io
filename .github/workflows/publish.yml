@@ -122,11 +122,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TITLE: ${{ needs.build.outputs.title }}
-          TOTAL: ${{ needs.build.outputs.total }}
-          RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FILE: data/concerts.json
+          BRANCH: data/concerts-${{ github.run_id }}-${{ github.run_attempt }}
+          BODY: ${{ needs.build.outputs.total }} upcoming concerts are listed now. Collected by ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GIT_AUTHOR_NAME: mbianchidev
           GIT_AUTHOR_EMAIL: 37507190+mbianchidev@users.noreply.github.com
           GIT_COMMITTER_NAME: mbianchidev
           GIT_COMMITTER_EMAIL: 37507190+mbianchidev@users.noreply.github.com
-        run: ./scripts/merge-concerts.sh
+        run: ./scripts/merge-data.sh
